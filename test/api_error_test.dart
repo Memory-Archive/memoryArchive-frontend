@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:memories_archive/core/networking/api_error.dart';
-import 'package:memories_archive/core/networking/json_helpers.dart';
-import 'package:memories_archive/core/networking/token_pair.dart';
+import 'package:dawenha/core/networking/api_error.dart';
+import 'package:dawenha/core/networking/json_helpers.dart';
+import 'package:dawenha/core/networking/token_pair.dart';
 
 void main() {
   group('ApiError.fromResponse reads the backend error body', () {

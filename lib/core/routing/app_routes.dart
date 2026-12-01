@@ -8,18 +8,22 @@ abstract final class AppRoutes {
   static const String register = '/register';
   static const String forgotPassword = '/forgot-password';
 
+  /// App lock: shown by the router while the app is locked.
+  static const String lock = '/lock';
+
   // Logged in: main tabs.
   static const String home = '/home';
   static const String timeline = '/timeline';
   static const String places = '/places';
   static const String profile = '/profile';
 
-  // Memories.
+  // Memories. Query parameters for New memory: `draft` (continue a draft),
+  // `placeId` + `placeName` ("Add a memory here").
   static const String createMemory = '/memories/new';
   static const String memoryDetails = '/memories/:memoryId';
   static const String editMemory = '/memories/:memoryId/edit';
 
-  // Places.
+  // Places. `:placeId` is the saved place's id (`saved_places.id`).
   static const String addPlace = '/places/new';
   static const String placeDetails = '/places/:placeId';
   static const String editPlace = '/places/:placeId/edit';
@@ -30,6 +34,8 @@ abstract final class AppRoutes {
   static const String favourites = '/profile/favourites';
   static const String drafts = '/profile/drafts';
   static const String settings = '/settings';
+
+  /// Set or change the app lock PIN.
   static const String appLock = '/settings/app-lock';
 
   /// Routes a logged-out user may see.
@@ -37,6 +43,10 @@ abstract final class AppRoutes {
 
   static String memoryDetailsPath(String id) => '/memories/$id';
   static String editMemoryPath(String id) => '/memories/$id/edit';
+  static String continueDraftPath(String draftId) =>
+      Uri(path: createMemory, queryParameters: {'draft': draftId}).toString();
+  static String createMemoryAtPlacePath(String placeId, String placeName) =>
+      Uri(path: createMemory, queryParameters: {'placeId': placeId, 'placeName': placeName}).toString();
   static String placeDetailsPath(String id) => '/places/$id';
   static String editPlacePath(String id) => '/places/$id/edit';
   static String thenNowPath(String placeId) => '/places/$placeId/then-now';

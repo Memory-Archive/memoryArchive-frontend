@@ -7,11 +7,13 @@ import '../../../../core/helpers/date_format.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/session/session_manager.dart';
 import '../../../../core/themes/app_colors.dart';
+import '../../../../core/themes/app_palette.dart';
 import '../../../../core/themes/app_spacing.dart';
 import '../../../../core/themes/app_text_styles.dart';
 import '../../../../core/widgets/accent_title.dart';
 import '../../../../core/widgets/app_bottom_nav.dart';
 import '../../../../core/widgets/state_views.dart';
+import '../../../memories/data/local/memory_drafts_store.dart';
 import '../cubit/home_cubit.dart';
 import '../widgets/memory_cards.dart';
 
@@ -23,6 +25,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = getIt<SessionManager>().user;
     final now = DateTime.now();
+    final palette = context.palette;
 
     return Scaffold(
       body: SafeArea(
@@ -42,13 +45,14 @@ class HomeScreen extends StatelessWidget {
                       children: [
                         Text(
                           AppDateFormat.weekdayDayMonth(now),
-                          style: AppTextStyles.body(size: 14, color: AppColors.muted),
+                          style: AppTextStyles.body(size: 14, color: palette.muted),
                         ),
                         AppGap.h4,
                         AccentTitle(
                           before: '${AppDateFormat.greeting(now)}, ',
                           accent: user?.firstName ?? 'friend',
                           size: 28,
+                          color: palette.ink,
                         ),
                       ],
                     ),
@@ -86,6 +90,8 @@ class _HomeContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final onThisDay = state.onThisDay;
     final recent = state.recent;
+    final palette = context.palette;
+    final drafts = getIt<MemoryDraftsStore>();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -97,18 +103,62 @@ class _HomeContent extends StatelessWidget {
           ),
           AppGap.h20,
         ],
+        ListenableBuilder(
+          listenable: drafts,
+          builder: (context, _) {
+            if (drafts.count == 0) return const SizedBox.shrink();
+            final count = drafts.count;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: Material(
+                color: palette.card,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => context.push(AppRoutes.drafts),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_outlined, color: palette.accent, size: 20),
+                        AppGap.w10,
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: count == 1 ? '1 unfinished memory' : '$count unfinished memories',
+                                  style: AppTextStyles.body(size: 14, weight: FontWeight.w700, color: palette.ink),
+                                ),
+                                TextSpan(
+                                  text: ' · pick up where you left off',
+                                  style: AppTextStyles.body(size: 14, color: palette.muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, color: palette.muted),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
         Row(
           children: [
             Expanded(
               child: Text(
                 'Recent memories',
-                style: AppTextStyles.body(size: 18, weight: FontWeight.w700),
+                style: AppTextStyles.body(size: 18, weight: FontWeight.w700, color: palette.ink),
               ),
             ),
             TextButton(
               onPressed: () => context.go(AppRoutes.timeline),
-              style: TextButton.styleFrom(foregroundColor: AppColors.green),
-              child: Text('See all', style: AppTextStyles.body(size: 14, weight: FontWeight.w700, color: AppColors.green)),
+              style: TextButton.styleFrom(foregroundColor: palette.accent),
+              child: Text('See all', style: AppTextStyles.body(size: 14, weight: FontWeight.w700, color: palette.accent)),
             ),
           ],
         ),

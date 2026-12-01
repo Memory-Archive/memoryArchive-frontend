@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/constants/app_strings.dart';
 import '../../../../core/constants/asset_paths.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/themes/app_colors.dart';
@@ -63,7 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const AccentTitle(before: 'Memories ', accent: 'Archive', size: 36),
+                            const AccentTitle(accent: AppStrings.appName, size: 36),
                             AppGap.h10,
                             Text(
                               "Every place you've been and every moment there, kept in one private album.",
@@ -189,7 +190,7 @@ class _PolaroidHeader extends StatelessWidget {
                 child: const PolaroidPhoto(
                   image: AssetPaths.loginPolaroidCenter,
                   size: 120,
-                  caption: 'dahab, 2023',
+                  caption: 'summer, 2023',
                   angleDegrees: -1,
                 ),
               ),

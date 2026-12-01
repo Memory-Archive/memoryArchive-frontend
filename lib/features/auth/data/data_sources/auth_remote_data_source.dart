@@ -67,7 +67,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       data: {
         'email': email,
         'password': password,
-        'deviceName': ?deviceName,
+        if (deviceName != null) 'deviceName': deviceName,
       },
     );
     return LoginResponseDto.fromJson(asJsonMap(unwrapData(response.data), 'login'));

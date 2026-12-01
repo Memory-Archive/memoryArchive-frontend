@@ -1,38 +1,43 @@
 /// Paths of the Express backend, relative to [Env.apiBaseUrl].
 ///
-/// They match the backend documentation (Semester 1, PR #4): routes start at
-/// `/` with no `/api` prefix.
+/// Routes start at `/` with no `/api` prefix. Checked against the backend's
+/// `main` branch (merge of PR #8, `api/user`). "Working" means the handler is
+/// built; "501" means the route exists but answers 501 Not Implemented, and
+/// the app shows a "coming soon" state for it.
 abstract final class ApiEndpoints {
-  static const String health = '/health';
-
-  // Auth: working on the backend.
-  static const String signup = '/auth/signup';
-  static const String login = '/auth/login';
-  static const String refresh = '/auth/refresh';
-  static const String logout = '/auth/logout';
-
-  // Auth: routes exist but return 501 until next semester.
-  static const String forgotPassword = '/auth/forgot-password';
-  static const String resetPassword = '/auth/reset-password';
+  // Auth.
+  static const String signup = '/auth/signup'; // working
+  static const String login = '/auth/login'; // working
+  static const String refresh = '/auth/refresh'; // working
+  static const String logout = '/auth/logout'; // working
+  static const String forgotPassword = '/auth/forgot-password'; // 501
+  static const String resetPassword = '/auth/reset-password'; // 501
 
   /// Requests under this prefix never carry the access token and never
   /// trigger an automatic token refresh.
   static const String authPrefix = '/auth/';
 
-  // Users: routes exist, logic returns 501 for now.
-  static const String me = '/users/me';
-  static const String mySessions = '/users/me/sessions';
+  // Users.
+  static const String me = '/users/me'; // GET, PATCH: working
+  static const String myPassword = '/users/me/password'; // PATCH: 501
+  static const String mySessions = '/users/me/sessions'; // 501
 
-  // Memories: routes exist, logic returns 501 for now.
-  // GET /memories takes `page` and `limit` (1–100, default 20), plus optional
-  // `from`, `to` (YYYY-MM-DD), `placeId`, `tagId` and `q`.
+  // Memories. All 501 on main; `GET /memories` is built on the
+  // `api/memories` branch. Query: page, limit (1–100), from, to, placeId,
+  // tagId, q, sort (newest | oldest).
   static const String memories = '/memories';
-
-  /// Not in the backend yet (to-do). Not called until it exists.
-  static const String memoriesOnThisDay = '/memories/on-this-day';
   static String memory(String id) => '/memories/$id';
+  static String memoryMedia(String id) => '/memories/$id/media'; // 501, metadata only
 
-  // Places: routes exist, logic returns 501 for now.
-  static const String places = '/places';
+  // Places (shared, found or created by everyone).
+  static const String places = '/places'; // GET search, POST find-or-create: working
+  static String place(String id) => '/places/$id'; // GET: working
+
+  // The user's own list of places (status planned | visited, notes,
+  // isFavourite). 501 on main; built on the `api/saved-places` branch.
   static const String savedPlaces = '/saved-places';
+  static String savedPlace(String id) => '/saved-places/$id';
+
+  // Then & Now comparisons. 501.
+  static const String mediaComparisons = '/media-comparisons';
 }

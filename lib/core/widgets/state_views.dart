@@ -119,3 +119,73 @@ class FormErrorBanner extends StatelessWidget {
     );
   }
 }
+
+/// Small mint card that says a part of the server isn't finished yet (the
+/// route answers 501). Used inside screens that otherwise work.
+class ComingSoonNote extends StatelessWidget {
+  const ComingSoonNote({super.key, required this.message, this.title = 'Coming soon'});
+
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.mint,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.hourglass_top_rounded, color: AppColors.greenDark, size: 20),
+          AppGap.w10,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppTextStyles.body(size: 14, weight: FontWeight.w700, color: AppColors.greenDark)),
+                AppGap.h4,
+                Text(message, style: AppTextStyles.body(size: 13, color: AppColors.greenDark, height: 1.35)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shows a short message at the bottom of the screen.
+void showAppSnackBar(BuildContext context, String message) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// "Delete this memory?" style confirmation. Returns true if confirmed.
+Future<bool> confirmAction(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title, style: AppTextStyles.display(size: 20)),
+      content: Text(message, style: AppTextStyles.body(height: 1.4)),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
+  );
+  return result ?? false;
+}

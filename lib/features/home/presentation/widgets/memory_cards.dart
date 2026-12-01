@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/helpers/date_format.dart';
 import '../../../../core/themes/app_colors.dart';
+import '../../../../core/themes/app_palette.dart';
 import '../../../../core/themes/app_spacing.dart';
 import '../../../../core/themes/app_text_styles.dart';
-import '../../../../core/widgets/app_image.dart';
+import '../../../../core/widgets/photo_views.dart';
 import '../../../memories/domain/entities/memory.dart';
 
 String _meta(Memory memory) => [
@@ -12,13 +13,8 @@ String _meta(Memory memory) => [
       if (memory.placeName != null) memory.placeName!,
     ].join(' · ');
 
-Widget _cover(Memory memory, {double? width, double? height}) {
-  final cover = memory.coverImage;
-  if (cover == null) {
-    return ImagePlaceholder(width: width, height: height);
-  }
-  return AppImage(cover, width: width, height: height, semanticLabel: memory.title);
-}
+Widget _cover(Memory memory, {double? width, double? height}) =>
+    CoverPhoto(memory.coverImage, width: width, height: height, label: memory.title);
 
 /// Mint card: a memory from this day in an earlier year.
 class OnThisDayCard extends StatelessWidget {
@@ -76,8 +72,9 @@ class FeaturedMemoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Material(
-      color: AppColors.card,
+      color: palette.card,
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -95,24 +92,24 @@ class FeaturedMemoryCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
-                        child: Text(memory.title, style: AppTextStyles.display(size: 20)),
+                        child: Text(memory.title, style: AppTextStyles.display(size: 20, color: palette.ink)),
                       ),
                       if (memory.photoCount > 0)
                         Text(
                           memory.photoCount == 1 ? '1 photo' : '${memory.photoCount} photos',
-                          style: AppTextStyles.body(size: 12, color: AppColors.muted),
+                          style: AppTextStyles.body(size: 12, color: palette.muted),
                         ),
                     ],
                   ),
                   AppGap.h6,
-                  Text(_meta(memory), style: AppTextStyles.body(size: 13, color: AppColors.muted)),
+                  Text(_meta(memory), style: AppTextStyles.body(size: 13, color: palette.muted)),
                   if (memory.description != null && memory.description!.isNotEmpty) ...[
                     AppGap.h6,
                     Text(
                       memory.description!,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.body(size: 14, height: 1.4),
+                      style: AppTextStyles.body(size: 14, height: 1.4, color: palette.ink),
                     ),
                   ],
                 ],
@@ -134,8 +131,9 @@ class CompactMemoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Material(
-      color: AppColors.card,
+      color: palette.card,
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -154,10 +152,10 @@ class CompactMemoryCard extends StatelessWidget {
                       memory.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.body(size: 16, weight: FontWeight.w700),
+                      style: AppTextStyles.body(size: 16, weight: FontWeight.w700, color: palette.ink),
                     ),
                     AppGap.h4,
-                    Text(_meta(memory), style: AppTextStyles.body(size: 13, color: AppColors.muted)),
+                    Text(_meta(memory), style: AppTextStyles.body(size: 13, color: palette.muted)),
                   ],
                 ),
               ),

@@ -1,32 +1,51 @@
-# Memories Archive: Flutter app (semester 1)
+# Dawenha: Flutter app (semester 1)
 
-The Flutter client for Memories Archive. It talks to the Express backend
-(`Memory-Archive/memoryArchive-backend`, folder `backend-express-ts`). Its API
-contract matches the backend documentation (Semester 1, PR #4,
-21 November 2026).
+The Flutter client for Dawenha. It talks to the Express backend
+(`Memory-Archive/memoryArchive-backend`, folder `backend-express-ts`).
 
-## What's built
+Every screen in the "Dawenha — App Screens" designs is built. Each screen calls
+the real backend route for its data. Where the backend route isn't finished
+yet (it answers **501**), the screen shows a "coming soon" note instead of an
+error. It starts working on its own once the backend team finishes that route.
 
-| Screen | Status |
-| --- | --- |
-| Splash | Done. Checks the saved login and opens Home if you're still logged in |
-| Onboarding (3 pages) | Done. Shown on first launch only |
-| Log in | Done. `POST /auth/login`, fields checked as you type |
-| Create account | Done. `POST /auth/signup`, then logs in automatically |
-| Forgot password | Done. `POST /auth/forgot-password`; the backend returns 501 this semester, so the screen says "Not available yet" |
-| Home | Done. Greeting, On this day (once the backend has the route), recent memories (`GET /memories`) |
-| Profile | Partly: shows the logged-in user; stats and memory grid later |
-| Settings | Partly: **Log out works** (`POST /auth/logout`); other rows are placeholders |
-| Timeline, Places, Place details, Add/edit place, Then & Now, New memory, Memory details, Edit memory, Edit profile, Favourites, Drafts, App lock | Placeholder screens. The routes and links work; each screen says what it will do |
+Checked against the backend's `main` branch at **`3b8ad19`** (merge of PR #8,
+`api/user`, 27 Nov 2026). Two unmerged branches were also read, so the app
+already matches them: `api/memories` (list memories) and `api/saved-places`.
+
+## Screens
+
+| Screen | What works | Backend route | Backend status on `main` |
+| --- | --- | --- | --- |
+| Splash | Checks the saved login and opens Home if you're still logged in | `POST /auth/refresh` | ✅ working |
+| Onboarding | 3 swipeable pages, first launch only | none | |
+| Log in / Create account | Fields checked as you type; create account logs in afterwards | `POST /auth/login`, `/auth/signup` | ✅ working |
+| Forgot password | Sends the request; shows "not available yet" on 501 | `POST /auth/forgot-password` | ⏳ 501 |
+| Home | Greeting, unfinished-drafts banner, recent memories | `GET /memories?limit=3` | ⏳ 501 (built on `api/memories`) |
+| Timeline | Memories grouped by month, year chips, loads 20 at a time as you scroll | `GET /memories?page=&limit=` | ⏳ 501 (built on `api/memories`) |
+| New memory | Empty state, up to 10 photos (gallery or camera), cover, **reads date and place from the photo**, place picker, auto-saved draft | `POST /memories`, `GET /places?lat&lng` | ⏳ 501 / ✅ |
+| Memory details | Photo pager, date and time, place, note, tags, ☆ favourite | `GET /memories/:id`, `PATCH` | ⏳ 501 |
+| Edit memory | Same form, filled in; Delete | `PATCH /memories/:id`, `DELETE` | ⏳ 501 |
+| Drafts | Kept **on the phone only**; Continue / Delete draft | none (shared preferences) | |
+| Places | Search, All / Visited / Want to visit with counts | `GET /saved-places` | ⏳ 501 (built on `api/saved-places`) |
+| Place details | Address, coordinates, note, memories here, Add a memory here, Then & Now, ☆ | `GET /saved-places/:id`, `GET /memories?placeId=` | ⏳ 501 |
+| Add place | Name, address, **Use current** location, status, note | `POST /places` ✅ then `POST /saved-places` ⏳ | partly |
+| Edit place | Status and note; Delete place | `PATCH /saved-places/:id`, `DELETE` | ⏳ 501 |
+| Then & Now | Pick two photos of the same spot; dates read from the photos | `/media-comparisons` (not called yet) | ⏳ 501 |
+| Profile | Name, @username, bio, memories · places · years, Favourites / Drafts tiles, memory grid | `GET /users/me` ✅, totals from `/memories` and `/saved-places` | partly |
+| Edit profile | Display name, username (409 "taken" shown under the field), bio with counter | `PATCH /users/me` | ✅ working |
+| Favourites | Memories and Places tabs | `GET /memories?favourite=true`, `GET /saved-places?favourite=true` | ⏳ |
+| Settings | Change password, Appearance (light / dark / system), App lock, About, **Log out** | `PATCH /users/me/password` ⏳, `POST /auth/logout` ✅ | partly |
+| App lock | 4-digit PIN on this phone, asked on start and after 30 s in the background; "Forgot PIN?" logs out | none (secure storage) | |
+| Dark mode | Settings → Appearance; saved on the phone | none | |
 
 ## First-time setup
 
-This repository has the Dart code, tests and config. Generate the platform
-folders on your machine once:
+This folder has the Dart code, tests and config. Create the platform folders
+on your machine once:
 
 ```bash
-# 1. Platform folders (keeps lib/, test/, pubspec.yaml as they are)
-flutter create . --project-name memories_archive --platforms=android,ios,web
+# 1. Platform folders (keeps lib/, test/ and pubspec.yaml as they are)
+flutter create . --project-name dawenha --platforms=android,ios,web
 
 # 2. Packages
 flutter pub get
@@ -35,8 +54,21 @@ flutter pub get
 flutter run --dart-define=USE_MOCK=true
 ```
 
-Needs Flutter 3.32 or newer (Dart 3.8). There's **no code generation step**:
-models and states are plain Dart, so `build_runner` isn't needed.
+If you already created the platform folders with the old name
+(`memories_archive`), delete the `android/`, `ios/` and `web/` folders and run
+step 1 again. Then add the settings below again.
+
+You need Flutter 3.32 or newer (Dart 3.8). There's **no code generation step**,
+so `build_runner` isn't needed.
+
+### New packages
+
+| Package | Used for |
+| --- | --- |
+| `image_picker` | Choosing photos and taking a photo (New memory, Then & Now) |
+| `exif` | Reading the date and GPS position saved inside a photo |
+| `geolocator` | "Use current" on Add place |
+| `crypto` | Hashing the app lock PIN before it's stored |
 
 ### Photos
 
@@ -46,141 +78,138 @@ with the file name, so it still runs.
 
 ## Running against the real backend
 
-1. Start the backend (see its documentation): MySQL with `memory_archive`
-   imported, `npm run dev` in `backend-express-ts`.
-   `http://localhost:3000/health` must return `{ "status": "ok" }`.
+1. Start the backend: MySQL with `memory_archive` imported, then `npm run dev`
+   in `backend-express-ts`. The terminal should say
+   `Connected to MySQL database "memory_archive"`.
 2. Run the app:
 
 | Where the app runs | Command | API address it uses |
 | --- | --- | --- |
-| Android emulator | `flutter run` | `http://10.0.2.2:3000` (the computer running the emulator) |
-| iOS simulator | `flutter run` | `http://localhost:3000` |
 | Chrome (web) | `flutter run -d chrome --web-port 5000` | `http://localhost:3000` |
-| Real phone on the same Wi-Fi | `flutter run --dart-define=API_BASE_URL=http://192.168.1.20:3000` | Your computer's IP address |
+| Android emulator | `flutter run` | `http://10.0.2.2:3000` |
+| iOS simulator | `flutter run` | `http://localhost:3000` |
+| Real phone on the same Wi-Fi | `flutter run --dart-define=API_BASE_URL=http://192.168.1.20:3000` | Your computer's IP |
 
-The app never connects to MySQL itself. It only calls the backend's API; the
-backend reads and writes the database.
+The app never connects to MySQL itself. It only calls the backend's API, and
+the backend reads and writes the database.
 
-### One-time platform settings for `http://` on your computer
+### Platform settings (one time, after `flutter create`)
 
-The local backend uses plain `http://`, which phones block by default.
-
-**Android:** in `android/app/src/main/AndroidManifest.xml`, add this attribute
-to the `<application>` tag (debug and development only; remove it once the
-backend uses HTTPS):
-
-```xml
-<application
-    android:usesCleartextTraffic="true"
-    ...>
-```
-
-Real Android phones and emulators also need
-`<uses-permission android:name="android.permission.INTERNET"/>` in the same
-file (above `<application>`). `flutter create` adds it to the debug manifest only.
-
-**iOS:** in `ios/Runner/Info.plist`, inside the main `<dict>`:
-
-```xml
-<key>NSAppTransportSecurity</key>
-<dict>
-  <key>NSAllowsLocalNetworking</key>
-  <true/>
-</dict>
-```
-
-**Web:** the backend only accepts browser requests from `CORS_ORIGIN`. Set it
-in the backend's `.env` to the address the app runs on, then restart the
+**Web:** the backend accepts browser requests only from `CORS_ORIGIN`. In the
+backend's `.env`, set it to the address the app runs on, then restart the
 backend:
 
 ```env
 CORS_ORIGIN=http://localhost:5000
 ```
 
+**Android:** `android/app/src/main/AndroidManifest.xml`
+
+```xml
+<!-- above <application> -->
+<uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+<!-- reading the GPS position inside photos -->
+<uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
+
+<!-- local backend over http:// (development only) -->
+<application android:usesCleartextTraffic="true" ...>
+```
+
+**iOS:** `ios/Runner/Info.plist`, inside the main `<dict>`
+
+```xml
+<key>NSAppTransportSecurity</key>
+<dict><key>NSAllowsLocalNetworking</key><true/></dict>
+<key>NSPhotoLibraryUsageDescription</key>
+<string>Add photos to your memories.</string>
+<key>NSCameraUsageDescription</key>
+<string>Take a photo for a memory.</string>
+<key>NSLocationWhenInUseUsageDescription</key>
+<string>Save the place you're at.</string>
+```
+
 ## Staying logged in
 
-When you log in, the access token, refresh token and user are saved in secure
-storage (Keychain on iOS, encrypted storage on Android). On the next launch,
-the splash screen:
+When you log in, the tokens and user are saved in secure storage. On the next
+launch, the splash screen calls `POST /auth/refresh` with the saved refresh
+token:
 
-1. reads the saved refresh token and calls `POST /auth/refresh`;
-2. on success, saves the new pair of tokens and opens **Home** directly;
-3. if the server can't be reached, it still opens Home with the saved user and
-   refreshes later;
-4. if the token is expired, revoked or reused, it clears everything and shows
-   **Log in**.
+- **Success:** it saves the new tokens and opens Home.
+- **Server unreachable:** it opens Home with the saved user and refreshes later.
+- **Token rejected:** it shows Log in.
 
-While you use the app, an expired access token (15 minutes) gets a 401. The
+When an access token expires (after 15 minutes), the backend answers 401. The
 `AuthInterceptor` then refreshes once and repeats the request. It's a queued
-interceptor, so several requests failing together cause only one refresh. This
-matters because the backend logs you out everywhere if an old refresh token is
-used twice.
+interceptor, so several requests failing at the same time cause only one
+refresh. That matters because the backend logs you out everywhere if an old
+refresh token is used twice.
+
+The user is refreshed from `GET /users/me` whenever Profile opens.
 
 ## Backend contract
 
-These match the backend documentation for PR #4.
-
 | Topic | What the app does |
 | --- | --- |
-| Base URL | `http://<host>:3000`, with **no `/api` prefix**. Paths start at `/`, for example `/auth/login` |
-| Success body | `{ "message": "...", "data": ... }`. The app reads `data` |
-| Error body | `{ "message": "...", "details": [{ "location", "path", "message" }] }`. Each `path` becomes a field error shown under that form field |
-| Sign up | `POST /auth/signup` with `username`, `email`, `password`. Returns 201 with the user and **no tokens**, so the app calls `POST /auth/login` right after |
-| Log in | `POST /auth/login` with `email`, `password`, `deviceName`. Returns the user, `accessToken` and `refreshToken` |
-| Refresh | `POST /auth/refresh` with `refreshToken`. Returns a new pair; the old refresh token stops working (rotation) |
-| Log out | `POST /auth/logout` with `refreshToken`. Always 200 |
-| Auth header | `Authorization: Bearer <accessToken>` on every request except `/auth/...` |
-| Password | 8 to 128 characters (checked on Create account only; Log in only checks it isn't empty) |
-| Username | 3 to 30 characters: letters, numbers, `_` and `.` |
-| Email | Trimmed and lowercased before sending, as the backend stores it |
-| 401 on log in | "Email or password is incorrect." (the backend uses one message for both, on purpose) |
-| 403 on log in | "This account has been disabled." |
-| 409 on sign up | Shown under the email or username field |
-| 501 | Treated as "not available yet", never as a crash (forgot password, memories, `/users/me`) |
+| Base URL | `http://<host>:3000`, **no `/api` prefix**; paths start at `/` |
+| Success body | `{ "message", "data" }`; the app reads `data` |
+| Lists | `data: { items, meta: { page, limit, total, totalPages } }`; `limit` is 1–100 |
+| Error body | `{ "message", "details": [{ "location", "path", "message" }] }`; each `path` becomes a field error under that field |
+| Auth header | `Authorization: Bearer <accessToken>` on everything except `/auth/...` |
+| 501 | "Coming soon", never a crash |
+| Users | `GET /users/me` → `data: { user, counts }`. `PATCH /users/me` takes only `username`, `displayName` and `bio` (null clears a field). A taken username returns 409 "Username is already taken" |
+| Password | 8–128 characters; changing it needs `{ currentPassword, newPassword }`, and the new one must be different |
+| Places | Places are **shared by everyone** (`/places`, find-or-create). Your own list is **saved places** (`/saved-places`): `status` is `planned` ("Want to visit") or `visited`, plus `notes` (up to 2000 characters) and `isFavourite`. A place's name and position can't be edited; only the saved place's status and note can |
+| Nearby | `GET /places?lat=&lng=&radiusKm=1` (nearest first) turns a photo's GPS into a place |
+| Memories | `title` 1–200, `description` up to 10 000, `memoryDate` `YYYY-MM-DD`, `memoryTime` `HH:MM:SS` or null, `placeId` (a **places** id, not a saved place id). `isFavourite` and `visibility` (always `private` this semester) |
+| Sort | `GET /memories?sort=newest|oldest`; also `placeId`, `from`, `to`, `q` |
 
-Endpoint paths are all in `lib/core/constants/api_endpoints.dart`.
-
-### Checked against the backend code
-
-The auth wiring was checked against `Memory-Archive/memoryArchive-backend` at
-the merge of PR #4 (`d3a4cde`):
-
-- `POST /auth/signup` returns 201 `{ message: "Account created", data: { user } }`.
-- `POST /auth/login` returns `data: { user, tokenType, accessToken,
-  accessTokenExpiresIn, refreshToken, refreshTokenExpiresAt }`.
-- `POST /auth/refresh` returns the same token fields (no user).
-- The user object has `id`, `username`, `email`, `displayName`, `bio`,
-  `status` and the timestamps; `passwordHash` is never sent.
-- Validation errors are 400 with `details[].path` as the field name. The 409 on
-  signup says "Email is already registered" or "Username is already taken";
-  the app shows it under that field.
-- CORS allows exactly one origin (`CORS_ORIGIN`), and the server listens on
-  every network interface, so a real phone on the same Wi-Fi can reach it.
+All paths are in `lib/core/constants/api_endpoints.dart`.
 
 ### Still open with the backend
 
-- **`GET /users/me` returns 501.** The app uses the user returned at log in
-  and caches it. Switch to `/users/me` once it's built.
-- **`GET /memories` returns 501.** Home shows "Memories are coming soon"
-  until it works. The app sends `GET /memories?limit=3`, which the backend's
-  query rules accept (`page`, `limit` 1–100).
-- **There's no `GET /memories/on-this-day` route** (it's on the backend to-do
-  list). The app doesn't call it yet; see `getOnThisDay()` in
-  `memories_remote_data_source.dart` to switch it on.
-- **Rate limiting on log in** isn't on yet (backend). The app already shows a
-  429 as "Too many attempts".
+These are written in the app already and start working when the backend is
+done:
+
+1. **Memories** (`/memories`): every handler answers 501 on `main`. The list is
+   built on `api/memories`; create, get, update and delete are still to do.
+2. **Saved places** (`/saved-places`): 501 on `main`, all built on
+   `api/saved-places`.
+3. **Favourites filters:** `?favourite=true` on `/memories` (planned) and
+   `/saved-places` (on the branch). `PATCH /memories/:id` must also accept
+   `isFavourite`; the current validator doesn't list it.
+4. **Photo upload:** `/memories/:id/media` only takes metadata (`storageKey`,
+   size...) and answers 501. There's no route that receives the file, and no
+   photo URL in responses. Until there is, the app keeps photos on the phone:
+   a memory saves without them, and the app says so.
+5. **Change password** (`PATCH /users/me/password`): 501.
+6. **On This Day** (`GET /memories/on-this-day`): planned route. The app
+   doesn't call it yet; see `getOnThisDay()` in the memories repository.
+7. **Then & Now** (`/media-comparisons`): 501. It needs uploaded photos too.
+8. **Profile photos:** there's no column for them yet.
+
+## Kept on the phone only (no database change)
+
+| What | Where | Why |
+| --- | --- | --- |
+| Drafts | shared preferences (`memories.drafts`) | Agreed for semester 1: no `is_draft` column |
+| App lock PIN | secure storage, salted SHA-256 | Never sent to the server |
+| Appearance | shared preferences (`app.theme_mode`) | Device setting |
+| Photo date and place | read on the phone (EXIF) | Only fills the form |
 
 ## Mock mode
 
 `flutter run --dart-define=USE_MOCK=true` uses fake data sources that behave
 like the backend, including its error bodies:
 
-- any email and password log in, except `wrong@example.com` (shows "Email or
-  password is incorrect.");
-- signing up with `taken@example.com` shows "This email is already registered"
-  under the email field;
-- forgot password shows "Not available yet" (501, like the real backend);
-- Home shows sample memories (photos from `assets/images/sample_memory_*.jpg`).
+- Any email and password logs in, except `wrong@example.com`.
+- Signing up with `taken@example.com` shows "already registered".
+- There are sample memories (Corniche at sunset, Mum's birthday dinner, Last
+  summer swim, Dahab with the cousins) and places (Blue Hole, Alexandria
+  Corniche, Siwa Oasis). Adding, editing, starring and deleting all work until
+  the app restarts.
+- Setting your username to `taken` in Edit profile shows the 409 under the field.
 
 ## Checks
 
@@ -193,28 +222,31 @@ flutter test
 
 ```
 lib/
-  main.dart, app.dart
+  main.dart, app.dart          theme switching, app lock on background/resume
   core/
-    constants/   env (dart-define), API endpoints, storage keys, strings, asset paths
-    di/          get_it registrations: the composition root
+    constants/   env, API endpoints, storage keys, strings, asset paths
+    di/          get_it registrations (the composition root)
     helpers/     date formatting, form status
-    networking/  Dio factory, auth interceptor, ApiResult<T>, ApiError, safeApiCall, JSON helpers
-    routing/     route paths and the go_router config with the login redirect
-    session/     AppUser and SessionManager (who is logged in)
+    media/       PickedPhoto + PhotoPicker (image_picker), PhotoMetadata (EXIF)
+    networking/  Dio, auth interceptor, ApiResult, ApiError, safeApiCall, Paged, JSON helpers
+    preferences/ ThemeController (light / dark / system)
+    routing/     route paths and go_router with the login and app-lock redirects
+    security/    AppLockService (PIN, lock on resume)
+    session/     AppUser and SessionManager
     storage/     TokenStorage (secure storage)
-    themes/      colours, text styles, spacing, ThemeData
-    validation/  Validators with the backend's input rules
-    widgets/     buttons, text field, images and placeholders, bottom nav, state views
+    themes/      colours, AppPalette (light + dark), text styles, spacing, ThemeData
+    validation/  validators with the backend's input rules
+    widgets/     buttons, fields, photos, bottom bar, headers, state views
   features/
-    auth/        log in, create account, forgot password (data, domain, presentation)
-    splash/      splash screen and session check
+    auth/        log in, create account, forgot password
+    splash/      splash and session check
     onboarding/  the three intro pages
-    home/        Home screen
-    memories/    memory entity, repository and data sources; placeholder screens
-    places/      placeholder screens
-    timeline/    placeholder screen
-    profile/     profile; placeholder edit profile, favourites, drafts
-    settings/    settings with log out; placeholder app lock
+    home/        Home
+    memories/    memories API + drafts store; New/Edit memory, Memory details
+    timeline/    Timeline
+    places/      places + saved places API; Places, Place details, Add/Edit place, Then & Now, place picker
+    profile/     /users/me; Profile, Edit profile, Favourites, Drafts
+    settings/    Settings, change password, app lock set-up and lock screen
 ```
 
 Each feature has up to three layers:
@@ -223,45 +255,26 @@ Each feature has up to three layers:
 features/<feature>/
   presentation/  screens/, widgets/, cubit/
   domain/        entities/, repositories/ (abstract)
-  data/          models/ (DTOs), data_sources/ (remote + mock), repositories/ (impl)
+  data/          models/ (DTOs), data_sources/ (remote + mock), repositories/ (impl), local/
 ```
 
 ## Rules
 
 1. **presentation → domain.** Screens and cubits use entities and repository
    interfaces, never DTOs, data sources or Dio.
-2. **data → domain.** The data layer implements the repository interfaces and
-   converts DTOs to entities.
-3. **domain → nothing.** No Flutter, Dio or JSON. The only `core` imports
-   allowed are `ApiResult`, `ApiError` and `AppUser` (all pure Dart).
-4. **One Dio** for the whole app, from get_it. No feature creates its own.
-5. **Feature to feature:** only through the other feature's domain layer
-   (Home reads `MemoriesRepository`).
-6. **`core/di` and `core/routing`** are the only `core` files that import from
-   `features/`.
-7. **Repositories never throw.** Every call goes through `safeApiCall` and
-   returns `ApiResult<T>`. Data sources throw; repositories catch.
-8. **Screens never navigate after log in or log out.** The repository updates
-   `SessionManager`, and the router's redirect moves the user.
-9. **No hardcoded styles.** Use `AppColors`, `AppTextStyles`, `AppGap`,
-   `AppRadii` and `AppSizes`.
-10. **Navigate with `AppRoutes`** constants, never string literals.
-11. **Every list has loading, empty and error states** (`AppLoader`,
-    `EmptyState`, `ErrorState`).
-12. **Security:** tokens only in secure storage; request headers and bodies
-    are never logged; `/auth/` requests aren't logged at all; logging is off
-    in release builds.
-
-## Adding a feature (example: Timeline)
-
-1. **Domain:** reuse `Memory` or add an entity; add methods to the repository
-   interface returning `Future<ApiResult<...>>`.
-2. **Data:** a DTO with `fromJson` and `toEntity()`, the Dio data source, a
-   mock data source, and the repository implementation using `safeApiCall`.
-3. **Presentation:** a cubit with a sealed state (loading / loaded / failure),
-   then replace the placeholder screen's body.
-4. **Endpoint:** add the path to `ApiEndpoints`.
-5. **DI:** register the data source (mock or real with `Env.useMock`), the
-   repository (lazy singleton) and the cubit (factory) in `core/di/injection.dart`.
-6. **Route:** wrap the screen in a `BlocProvider` in `app_router.dart`.
-7. Run `flutter analyze` and `flutter test`.
+2. **data → domain.** The data layer implements the repository interfaces.
+3. **One Dio** for the whole app, from get_it.
+4. **Repositories never throw.** Every call goes through `safeApiCall` and
+   returns `ApiResult<T>`.
+5. **Screens never navigate after log in, log out or lock.** The router's
+   redirect moves the user.
+6. **Colours that change in dark mode come from `context.palette`.** Fixed
+   brand colours come from `AppColors`.
+7. **Navigate with `AppRoutes`**, never string literals.
+8. **Every list has loading, empty, error and "coming soon" states.**
+9. **No rounded corners on photos**, as in the designs.
+10. **Semester 2 stays out:** map view, trips, friends and sharing,
+    notifications, AI screens, privacy settings.
+11. **Security:** tokens and the PIN hash are kept only in secure storage;
+    headers and bodies are never logged; `/auth/` requests aren't logged at
+    all.

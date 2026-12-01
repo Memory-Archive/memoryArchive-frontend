@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/auth/data/data_sources/auth_remote_data_source.dart';
 import '../../features/auth/data/data_sources/mock_auth_remote_data_source.dart';
+import '../../features/auth/data/models/user_dto.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/presentation/cubit/forgot_password_cubit.dart';
@@ -13,35 +14,53 @@ import '../../features/auth/presentation/cubit/register_cubit.dart';
 import '../../features/home/presentation/cubit/home_cubit.dart';
 import '../../features/memories/data/data_sources/memories_remote_data_source.dart';
 import '../../features/memories/data/data_sources/mock_memories_remote_data_source.dart';
+import '../../features/memories/data/local/memory_drafts_store.dart';
 import '../../features/memories/data/repositories/memories_repository_impl.dart';
 import '../../features/memories/domain/repositories/memories_repository.dart';
+import '../../features/places/data/data_sources/mock_places_remote_data_source.dart';
+import '../../features/places/data/data_sources/places_remote_data_source.dart';
+import '../../features/places/data/repositories/places_repository_impl.dart';
+import '../../features/places/domain/repositories/places_repository.dart';
+import '../../features/profile/data/data_sources/profile_remote_data_source.dart';
+import '../../features/profile/data/repositories/profile_repository_impl.dart';
+import '../../features/profile/domain/repositories/profile_repository.dart';
 import '../../features/settings/presentation/cubit/settings_cubit.dart';
 import '../../features/splash/presentation/cubit/splash_cubit.dart';
 import '../constants/env.dart';
 import '../networking/dio_factory.dart';
+import '../preferences/theme_controller.dart';
 import '../routing/app_router.dart';
+import '../security/app_lock_service.dart';
 import '../session/session_manager.dart';
 import '../storage/token_storage.dart';
 
 /// The composition root: the only place that wires features together.
+///
+/// Each feature registers its data source (real API, or the in-memory mock
+/// when `USE_MOCK=true`), its repository, and its screen cubits.
 final GetIt getIt = GetIt.instance;
 
 Future<void> configureDependencies() async {
   final prefs = await SharedPreferences.getInstance();
+  const secureStorage = FlutterSecureStorage();
 
   getIt
     ..registerSingleton<SharedPreferences>(prefs)
-    ..registerSingleton<TokenStorage>(TokenStorage(const FlutterSecureStorage()))
+    ..registerSingleton<TokenStorage>(TokenStorage(secureStorage))
     ..registerSingleton<SessionManager>(SessionManager(prefs))
+    ..registerSingleton<ThemeController>(ThemeController(prefs))
+    ..registerSingleton<AppLockService>(AppLockService(prefs, secureStorage))
     ..registerSingleton<Dio>(
       createDio(tokenStorage: getIt<TokenStorage>(), session: getIt<SessionManager>()),
     );
 
   _registerAuth();
   _registerMemories();
+  _registerPlaces();
+  _registerProfile();
   _registerScreens();
 
-  getIt.registerSingleton<AppRouter>(AppRouter(getIt<SessionManager>()));
+  getIt.registerSingleton<AppRouter>(AppRouter(getIt<SessionManager>(), getIt<AppLockService>()));
 }
 
 void _registerAuth() {
@@ -64,12 +83,31 @@ void _registerAuth() {
 void _registerMemories() {
   getIt
     ..registerLazySingleton<MemoriesRemoteDataSource>(
-      () => Env.useMock
-          ? MockMemoriesRemoteDataSource()
-          : MemoriesRemoteDataSourceImpl(getIt<Dio>()),
+      () => Env.useMock ? MockMemoriesRemoteDataSource() : MemoriesRemoteDataSourceImpl(getIt<Dio>()),
     )
     ..registerLazySingleton<MemoriesRepository>(
       () => MemoriesRepositoryImpl(getIt<MemoriesRemoteDataSource>()),
+    )
+    ..registerLazySingleton<MemoryDraftsStore>(() => MemoryDraftsStore(getIt<SharedPreferences>()));
+}
+
+void _registerPlaces() {
+  getIt
+    ..registerLazySingleton<PlacesRemoteDataSource>(
+      () => Env.useMock ? MockPlacesRemoteDataSource() : PlacesRemoteDataSourceImpl(getIt<Dio>()),
+    )
+    ..registerLazySingleton<PlacesRepository>(() => PlacesRepositoryImpl(getIt<PlacesRemoteDataSource>()));
+}
+
+void _registerProfile() {
+  getIt
+    ..registerLazySingleton<ProfileRemoteDataSource>(
+      () => Env.useMock
+          ? MockProfileRemoteDataSource(() => UserDto.fromEntity(getIt<SessionManager>().user!))
+          : ProfileRemoteDataSourceImpl(getIt<Dio>()),
+    )
+    ..registerLazySingleton<ProfileRepository>(
+      () => ProfileRepositoryImpl(getIt<ProfileRemoteDataSource>(), getIt<AuthRepository>()),
     );
 }
 
@@ -77,5 +115,5 @@ void _registerScreens() {
   getIt
     ..registerFactory<SplashCubit>(() => SplashCubit(getIt<AuthRepository>()))
     ..registerFactory<HomeCubit>(() => HomeCubit(getIt<MemoriesRepository>()))
-    ..registerFactory<SettingsCubit>(() => SettingsCubit(getIt<AuthRepository>()));
+    ..registerFactory<SettingsCubit>(() => SettingsCubit(getIt<AuthRepository>(), getIt<AppLockService>()));
 }

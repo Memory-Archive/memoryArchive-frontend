@@ -24,11 +24,13 @@ import '../../features/profile/presentation/screens/favourites_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/settings/presentation/cubit/settings_cubit.dart';
 import '../../features/settings/presentation/screens/app_lock_screen.dart';
+import '../../features/settings/presentation/screens/lock_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../../features/splash/presentation/cubit/splash_cubit.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
 import '../../features/timeline/presentation/screens/timeline_screen.dart';
 import '../di/injection.dart';
+import '../security/app_lock_service.dart';
 import '../session/session_manager.dart';
 import 'app_routes.dart';
 
@@ -39,17 +41,23 @@ import 'app_routes.dart';
 /// start check finished, logged in, logged out, refresh token rejected), the
 /// redirect runs again and moves the user to the right place.
 class AppRouter {
-  AppRouter(this._session) {
+  AppRouter(this._session, this._lock) {
     router = GoRouter(
       initialLocation: AppRoutes.splash,
-      refreshListenable: _session,
+      // Re-check the redirect when the session or the app lock changes.
+      refreshListenable: Listenable.merge([_session, _lock]),
       redirect: _redirect,
       routes: _routes,
     );
   }
 
   final SessionManager _session;
+  final AppLockService _lock;
   late final GoRouter router;
+
+  /// Where the user was going when the app locked, to return there after the
+  /// PIN.
+  String? _afterUnlock;
 
   String? _redirect(BuildContext context, GoRouterState state) {
     final location = state.matchedLocation;
@@ -60,11 +68,22 @@ class AppRouter {
         // Still checking the saved session: stay on the splash.
         return location == AppRoutes.splash ? null : AppRoutes.splash;
       case SessionStatus.unauthenticated:
+        _afterUnlock = null;
         if (location == AppRoutes.splash) {
           return _session.onboardingSeen ? AppRoutes.login : AppRoutes.onboarding;
         }
         return loggedOutRoute ? null : AppRoutes.login;
       case SessionStatus.authenticated:
+        if (_lock.isLocked) {
+          if (location == AppRoutes.lock) return null;
+          if (location != AppRoutes.splash && !loggedOutRoute) _afterUnlock = state.uri.toString();
+          return AppRoutes.lock;
+        }
+        if (location == AppRoutes.lock) {
+          final next = _afterUnlock ?? AppRoutes.home;
+          _afterUnlock = null;
+          return next;
+        }
         if (location == AppRoutes.splash || loggedOutRoute) return AppRoutes.home;
         return null;
     }
@@ -75,6 +94,9 @@ class AppRouter {
     GoRoute(
       path: AppRoutes.splash,
       builder: (context, state) => BlocProvider(
+        // lazy: false creates the cubit (and starts the session check) right
+        // away. The splash screen never reads the cubit, so a lazy provider
+        // would never create it and the app would stay on the splash forever.
         lazy: false,
         create: (_) => getIt<SplashCubit>()..start(),
         child: const SplashScreen(),
@@ -106,6 +128,11 @@ class AppRouter {
       ),
     ),
 
+    GoRoute(
+      path: AppRoutes.lock,
+      builder: (context, state) => const LockScreen(),
+    ),
+
     // Main tabs.
     GoRoute(
       path: AppRoutes.home,
@@ -130,7 +157,14 @@ class AppRouter {
     // Memories. `/memories/new` must come before `/memories/:memoryId`.
     GoRoute(
       path: AppRoutes.createMemory,
-      builder: (context, state) => const CreateMemoryScreen(),
+      builder: (context, state) {
+        final query = state.uri.queryParameters;
+        return CreateMemoryScreen(
+          draftId: query['draft'],
+          placeId: query['placeId'],
+          placeName: query['placeName'],
+        );
+      },
     ),
     GoRoute(
       path: AppRoutes.editMemory,

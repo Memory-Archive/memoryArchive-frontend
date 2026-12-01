@@ -29,7 +29,7 @@ class AuthRepositoryImpl implements AuthRepository {
   /// Saved in `auth_sessions.device_name`, so the user can tell their
   /// devices apart later.
   static String get _deviceName =>
-      'Memories Archive app (${kIsWeb ? 'web' : defaultTargetPlatform.name})';
+      'Dawenha app (${kIsWeb ? 'web' : defaultTargetPlatform.name})';
 
   @override
   Future<ApiResult<AppUser>> login({required String email, required String password}) async {
@@ -135,6 +135,12 @@ class AuthRepositoryImpl implements AuthRepository {
     }
     await _tokens.clear();
     _session.setUnauthenticated();
+  }
+
+  @override
+  Future<void> saveUser(AppUser user) async {
+    await _tokens.saveUserJson(jsonEncode(UserDto.fromEntity(user).toJson()));
+    if (_session.isAuthenticated) _session.setAuthenticated(user);
   }
 
   // The backend lowercases emails before saving; do the same before sending.

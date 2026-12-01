@@ -3,6 +3,7 @@ analyzer:
     deprecated_member_use: ignore
   exclude:
     - build/**
+    - android/**
     - web/**
 include: package:flutter_lints/flutter.yaml
 

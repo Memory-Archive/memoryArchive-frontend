@@ -4,6 +4,7 @@
 abstract final class AssetPaths {
   static const String _images = 'assets/images';
 
+  /// Splash: the small photo card (designs use a sunset over the sea).
   static const String splashPhoto = '$_images/splash_photo.jpeg';
 
   static const String onboardingPlaces = '$_images/onboarding_places.jpeg';
@@ -14,7 +15,7 @@ abstract final class AssetPaths {
   static const String loginPolaroidCenter = '$_images/login_polaroid_center.jpeg';
   static const String loginPolaroidRight = '$_images/login_polaroid_right.jpeg';
 
-  // Used only by the mock data source (USE_MOCK=true).
+  // Used only by the mock data sources (USE_MOCK=true).
   static const String sampleMemory1 = '$_images/sample_memory_1.jpeg';
   static const String sampleMemory2 = '$_images/sample_memory_2.jpeg';
   static const String sampleMemory3 = '$_images/sample_memory_3.jpeg';

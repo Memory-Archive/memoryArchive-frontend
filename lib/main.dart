@@ -6,5 +6,5 @@ import 'core/di/injection.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await configureDependencies();
-  runApp(const MemoriesArchiveApp());
+  runApp(const DawenhaApp());
 }

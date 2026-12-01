@@ -28,4 +28,8 @@ abstract interface class AuthRepository {
   /// `POST /auth/logout`, then clears everything on the device. Always
   /// succeeds locally, even if the server can't be reached.
   Future<void> logout();
+
+  /// Saves a changed user (after Edit profile or `GET /users/me`) on the
+  /// device and in the session, so every screen shows the new name.
+  Future<void> saveUser(AppUser user);
 }

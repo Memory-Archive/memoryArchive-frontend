@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:memories_archive/core/validation/validators.dart';
+import 'package:dawenha/core/validation/validators.dart';
 
 void main() {
   group('Validators.newPassword (backend rule: 8–128 characters)', () {

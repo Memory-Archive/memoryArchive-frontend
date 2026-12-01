@@ -1,17 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/widgets/coming_soon_screen.dart';
+import '../../../../core/di/injection.dart';
+import '../../../places/domain/repositories/places_repository.dart';
+import '../../data/local/memory_drafts_store.dart';
+import '../../domain/repositories/memories_repository.dart';
+import '../cubit/memory_form_cubit.dart';
+import '../widgets/memory_form_view.dart';
 
-/// Placeholder until this screen is built. The route and links already work.
+/// New memory. Opened by the + button (empty), from Drafts ("Continue",
+/// [draftId]) or from a place ("Add a memory here", [placeId]).
 class CreateMemoryScreen extends StatelessWidget {
-  const CreateMemoryScreen({super.key});
+  const CreateMemoryScreen({super.key, this.draftId, this.placeId, this.placeName});
+
+  final String? draftId;
+  final String? placeId;
+  final String? placeName;
 
   @override
   Widget build(BuildContext context) {
-    return const ComingSoonScreen(
-      title: 'New memory',
-      description:
-          'Photos (up to 10, one is the cover), title, date and optional time, place, and a note. The date and place can be read from the photo. Drafts save automatically.',
+    return BlocProvider(
+      create: (_) => MemoryFormCubit(
+        memories: getIt<MemoriesRepository>(),
+        places: getIt<PlacesRepository>(),
+        drafts: getIt<MemoryDraftsStore>(),
+        draftId: draftId,
+        initialPlace: placeId == null ? null : ChosenPlace(id: placeId!, name: placeName ?? 'Place'),
+      )..start(),
+      child: const MemoryFormView(),
     );
   }
 }

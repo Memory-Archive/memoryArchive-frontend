@@ -1,59 +1,155 @@
+import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/asset_paths.dart';
 import '../../../../core/networking/mock_http_error.dart';
+import '../../../../core/networking/paged.dart';
 import '../models/memory_dto.dart';
 import 'memories_remote_data_source.dart';
 
-/// Sample memories for `USE_MOCK=true`, matching the designs.
+/// Sample memories for `USE_MOCK=true`, matching the designs. Changes are
+/// kept in memory until the app restarts.
 class MockMemoriesRemoteDataSource implements MemoriesRemoteDataSource {
   static final DateTime _now = DateTime.now();
+  int _nextId = 10;
 
-  static final List<MemoryDto> _memories = [
+  final List<MemoryDto> _memories = [
     MemoryDto(
       id: 'mock-memory-1',
       title: 'Corniche at sunset',
-      memoryDate: _now.subtract(const Duration(days: 14)),
-      description:
-          'Walked from Stanley Bridge to the Citadel. The sea was louder than the traffic for once.',
+      memoryDate: DateTime(_now.year, _now.month, _now.day).subtract(const Duration(days: 14)),
+      memoryTime: '17:42',
+      description: 'Walked from Stanley Bridge to the Citadel. The sea was louder than the traffic for once.',
+      placeId: 'mock-place-2',
       placeName: 'Alexandria Corniche',
+      placeAddress: 'Alexandria',
       coverUrl: AssetPaths.sampleMemory1,
+      photoUrls: const [AssetPaths.sampleMemory1, AssetPaths.sampleMemory2],
       photoCount: 4,
+      isFavourite: true,
     ),
     MemoryDto(
       id: 'mock-memory-2',
-      title: 'Last summer swim',
-      memoryDate: _now.subtract(const Duration(days: 54)),
-      placeName: 'Sahel beach',
-      coverUrl: AssetPaths.sampleMemory2,
-      photoCount: 6,
+      title: "Mum's birthday dinner",
+      memoryDate: DateTime(_now.year, _now.month, _now.day).subtract(const Duration(days: 20)),
+      description: '"Make a wish, Mama!"',
+      placeName: 'Zamalek, Cairo',
     ),
     MemoryDto(
       id: 'mock-memory-3',
-      title: 'First day of final year',
-      memoryDate: _now.subtract(const Duration(days: 56)),
-      placeName: 'Campus',
+      title: 'Last summer swim',
+      memoryDate: DateTime(_now.year, _now.month, _now.day).subtract(const Duration(days: 54)),
+      placeName: 'Sahel beach',
+      coverUrl: AssetPaths.sampleMemory2,
+      photoUrls: const [AssetPaths.sampleMemory2],
+      photoCount: 6,
+    ),
+    MemoryDto(
+      id: 'mock-memory-4',
+      title: 'Dahab with the cousins',
+      memoryDate: DateTime(_now.year - 3, _now.month, _now.day),
+      memoryTime: '09:00',
+      description: 'Lina swore the camp was "basically a hotel". It was a tent. Best trip we ever had.',
+      placeId: 'mock-place-1',
+      placeName: 'Blue Hole',
+      placeAddress: 'Dahab, South Sinai',
       coverUrl: AssetPaths.sampleMemory3,
-      photoCount: 3,
+      photoUrls: const [AssetPaths.sampleMemory3, AssetPaths.sampleMemory1],
+      photoCount: 4,
+      isFavourite: true,
     ),
   ];
 
   @override
-  Future<List<MemoryDto>> getRecent({required int limit}) async {
-    await mockDelay();
-    return _memories.take(limit).toList();
+  Future<Paged<MemoryDto>> getPage({
+    required int page,
+    required int limit,
+    required String sort,
+    String? placeId,
+    bool favouritesOnly = false,
+  }) async {
+    await mockDelay(400);
+    var list = _memories.where((m) => placeId == null || m.placeId == placeId);
+    if (favouritesOnly) list = list.where((m) => m.isFavourite);
+    final sorted = list.toList()
+      ..sort((a, b) => sort == 'oldest'
+          ? a.memoryDate.compareTo(b.memoryDate)
+          : b.memoryDate.compareTo(a.memoryDate));
+    final start = (page - 1) * limit;
+    final items = sorted.skip(start).take(limit).toList();
+    return Paged(
+      items: items,
+      page: page,
+      totalPages: (sorted.length / limit).ceil(),
+      total: sorted.length,
+    );
   }
 
   @override
-  Future<List<MemoryDto>> getOnThisDay() async {
+  Future<MemoryDto> getById(String id) async {
     await mockDelay(300);
-    return [
-      MemoryDto(
-        id: 'mock-memory-otd',
-        title: 'Dahab with the cousins',
-        memoryDate: DateTime(_now.year - 3, _now.month, _now.day),
-        placeName: 'Blue Hole, Dahab',
-        coverUrl: AssetPaths.onboardingMemories,
-        photoCount: 6,
-      ),
-    ];
+    return _memories.firstWhere(
+      (m) => m.id == id,
+      orElse: () => throw mockHttpError(ApiEndpoints.memory(id), 404, {'message': 'Memory not found'}),
+    );
+  }
+
+  @override
+  Future<MemoryDto> create(Map<String, dynamic> body) async {
+    await mockDelay();
+    final memory = _fromBody('mock-memory-${_nextId++}', body);
+    _memories.add(memory);
+    return memory;
+  }
+
+  @override
+  Future<MemoryDto> update(String id, Map<String, dynamic> body) async {
+    await mockDelay();
+    final index = _memories.indexWhere((m) => m.id == id);
+    if (index < 0) throw mockHttpError(ApiEndpoints.memory(id), 404, {'message': 'Memory not found'});
+    final old = _memories[index];
+    final updated = _fromBody(id, body, old: old);
+    _memories[index] = updated;
+    return updated;
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    await mockDelay(300);
+    _memories.removeWhere((m) => m.id == id);
+  }
+
+  @override
+  Future<void> setFavourite(String id, bool isFavourite) async {
+    await mockDelay(200);
+    final index = _memories.indexWhere((m) => m.id == id);
+    if (index < 0) return;
+    final m = _memories[index];
+    _memories[index] = MemoryDto(
+      id: m.id,
+      title: m.title,
+      memoryDate: m.memoryDate,
+      memoryTime: m.memoryTime,
+      description: m.description,
+      placeId: m.placeId,
+      placeName: m.placeName,
+      placeAddress: m.placeAddress,
+      coverUrl: m.coverUrl,
+      photoUrls: m.photoUrls,
+      photoCount: m.photoCount,
+      isFavourite: isFavourite,
+    );
+  }
+
+  MemoryDto _fromBody(String id, Map<String, dynamic> body, {MemoryDto? old}) {
+    final time = body['memoryTime'] as String?;
+    return MemoryDto.fromJson({
+      'id': id,
+      'title': body['title'],
+      'description': body['description'],
+      'memoryDate': body['memoryDate'],
+      'memoryTime': time,
+      'placeId': body['placeId'],
+      'placeName': body['placeId'] == old?.placeId ? old?.placeName : null,
+      'isFavourite': old?.isFavourite ?? false,
+    });
   }
 }
