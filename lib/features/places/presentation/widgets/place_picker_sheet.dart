@@ -15,12 +15,25 @@ import '../../domain/repositories/places_repository.dart';
 
 /// Bottom sheet to choose a place for a memory: the user's saved places, or
 /// any place found by name (`GET /places?q=`). Returns the chosen [Place].
-Future<Place?> showPlacePicker(BuildContext context) => showModalBottomSheet<Place>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const FractionallySizedBox(heightFactor: 0.85, child: _PlacePicker()),
-    );
+///
+/// "Add a new place" opens the Add place form in memory mode
+/// (`POST /places` only) and returns the place it created.
+Future<Place?> showPlacePicker(BuildContext context) async {
+  // Read the router first: the caller's context may be gone after the sheet.
+  final router = GoRouter.of(context);
+  final result = await showModalBottomSheet<Object>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => const FractionallySizedBox(heightFactor: 0.85, child: _PlacePicker()),
+  );
+  if (result is Place) return result;
+  if (result == _addNewPlace) return router.push<Place>(AppRoutes.addPlace, extra: true);
+  return null;
+}
+
+/// Returned by the sheet when "Add a new place" is tapped.
+const Object _addNewPlace = 'add-new-place';
 
 class _PlacePicker extends StatefulWidget {
   const _PlacePicker();
@@ -141,12 +154,7 @@ class _PlacePickerState extends State<_PlacePicker> {
                       ),
           ),
           TextButton.icon(
-            onPressed: () {
-              // Read the router before the sheet closes (its context goes away).
-              final router = GoRouter.of(context);
-              Navigator.of(context).pop();
-              router.push(AppRoutes.addPlace);
-            },
+            onPressed: () => Navigator.of(context).pop(_addNewPlace),
             icon: const Icon(Icons.add_location_alt_outlined),
             label: const Text('Add a new place'),
           ),

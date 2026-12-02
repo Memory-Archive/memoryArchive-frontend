@@ -19,9 +19,13 @@ class PlaceFormState {
     this.error,
     this.message,
     this.savedId,
+    this.createdPlace,
   });
 
   final PlaceFormStatus status;
+
+  /// The place created in memory mode, handed back to New memory.
+  final Place? createdPlace;
 
   /// Set on Edit place.
   final SavedPlace? existing;
@@ -45,8 +49,10 @@ class PlaceFormState {
     ApiError? error,
     String? message,
     String? savedId,
+    Place? createdPlace,
   }) =>
       PlaceFormState(
+        createdPlace: createdPlace ?? this.createdPlace,
         status: status ?? this.status,
         existing: existing ?? this.existing,
         latitude: latitude ?? this.latitude,
@@ -62,12 +68,16 @@ class PlaceFormState {
 /// Add place: `POST /places` + `POST /saved-places`.
 /// Edit place: `PATCH /saved-places/:id` (status and note only; a place's
 /// name and position are shared with everyone, so they can't be changed).
+///
+/// Memory mode ([forMemory]): `POST /places` only, so a new memory can point
+/// at the place even while `/saved-places` isn't on the server.
 class PlaceFormCubit extends Cubit<PlaceFormState> {
-  PlaceFormCubit(this._places, {this.savedPlaceId})
+  PlaceFormCubit(this._places, {this.savedPlaceId, this.forMemory = false})
       : super(PlaceFormState(status: savedPlaceId == null ? PlaceFormStatus.ready : PlaceFormStatus.loading));
 
   final PlacesRepository _places;
   final String? savedPlaceId;
+  final bool forMemory;
 
   bool get isEditing => savedPlaceId != null;
 
@@ -124,6 +134,24 @@ class PlaceFormCubit extends Cubit<PlaceFormState> {
       return;
     }
     emit(state.copyWith(status: PlaceFormStatus.saving));
+
+    if (forMemory && !isEditing) {
+      final created = await _places.createPlace(PlaceInput(
+        name: name,
+        address: address,
+        latitude: state.latitude!,
+        longitude: state.longitude!,
+      ));
+      if (isClosed) return;
+      switch (created) {
+        case ApiSuccess(:final data):
+          emit(state.copyWith(status: PlaceFormStatus.saved, savedId: data.id, createdPlace: data));
+        case ApiFailure(:final error):
+          emit(state.copyWith(status: PlaceFormStatus.ready, error: error));
+      }
+      return;
+    }
+
     final result = isEditing
         ? await _places.updateSavedPlace(savedPlaceId!, status: state.placeStatus, notes: notes)
         : await _places.addPlace(NewPlaceInput(

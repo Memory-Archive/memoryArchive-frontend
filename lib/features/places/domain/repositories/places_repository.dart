@@ -21,6 +21,10 @@ abstract interface class PlacesRepository {
   /// GPS position of a photo into a place.
   Future<ApiResult<List<Place>>> nearbyPlaces(double latitude, double longitude, {double radiusKm = 1});
 
+  /// `POST /places` (find-or-create) only. Used by New memory, where the
+  /// place just needs an id for `memories.placeId`.
+  Future<ApiResult<Place>> createPlace(PlaceInput input);
+
   /// `POST /places` (find-or-create), then `POST /saved-places`.
   Future<ApiResult<SavedPlace>> addPlace(NewPlaceInput input);
 

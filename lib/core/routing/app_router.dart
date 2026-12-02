@@ -180,7 +180,8 @@ class AppRouter {
     // Places. `/places/new` must come before `/places/:placeId`.
     GoRoute(
       path: AppRoutes.addPlace,
-      builder: (context, state) => const PlaceFormScreen(),
+      // `extra: true` = opened from New memory: create the place and return it.
+      builder: (context, state) => PlaceFormScreen(forMemory: state.extra == true),
     ),
     GoRoute(
       path: AppRoutes.editPlace,

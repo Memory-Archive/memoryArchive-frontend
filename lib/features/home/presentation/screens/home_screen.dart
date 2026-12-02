@@ -62,6 +62,9 @@ class HomeScreen extends StatelessWidget {
                 ],
               ),
               AppGap.h20,
+              // Drafts live on this phone, so show them even when the server
+              // list can't load.
+              const _DraftsBanner(),
               BlocBuilder<HomeCubit, HomeState>(
                 builder: (context, state) => switch (state) {
                   HomeLoading() => const AppLoader(),
@@ -81,6 +84,62 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+/// "2 unfinished memories · pick up where you left off". Hidden when there
+/// are no drafts.
+class _DraftsBanner extends StatelessWidget {
+  const _DraftsBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final drafts = getIt<MemoryDraftsStore>();
+    return ListenableBuilder(
+      listenable: drafts,
+      builder: (context, _) {
+        if (drafts.count == 0) return const SizedBox.shrink();
+        final count = drafts.count;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 20),
+          child: Material(
+            color: palette.card,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => context.push(AppRoutes.drafts),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    Icon(Icons.edit_outlined, color: palette.accent, size: 20),
+                    AppGap.w10,
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: count == 1 ? '1 unfinished memory' : '$count unfinished memories',
+                              style: AppTextStyles.body(size: 14, weight: FontWeight.w700, color: palette.ink),
+                            ),
+                            TextSpan(
+                              text: ' · pick up where you left off',
+                              style: AppTextStyles.body(size: 14, color: palette.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: palette.muted),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _HomeContent extends StatelessWidget {
   const _HomeContent({required this.state});
 
@@ -91,7 +150,6 @@ class _HomeContent extends StatelessWidget {
     final onThisDay = state.onThisDay;
     final recent = state.recent;
     final palette = context.palette;
-    final drafts = getIt<MemoryDraftsStore>();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -103,50 +161,6 @@ class _HomeContent extends StatelessWidget {
           ),
           AppGap.h20,
         ],
-        ListenableBuilder(
-          listenable: drafts,
-          builder: (context, _) {
-            if (drafts.count == 0) return const SizedBox.shrink();
-            final count = drafts.count;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: Material(
-                color: palette.card,
-                borderRadius: BorderRadius.circular(16),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => context.push(AppRoutes.drafts),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit_outlined, color: palette.accent, size: 20),
-                        AppGap.w10,
-                        Expanded(
-                          child: Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: count == 1 ? '1 unfinished memory' : '$count unfinished memories',
-                                  style: AppTextStyles.body(size: 14, weight: FontWeight.w700, color: palette.ink),
-                                ),
-                                TextSpan(
-                                  text: ' · pick up where you left off',
-                                  style: AppTextStyles.body(size: 14, color: palette.muted),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        Icon(Icons.chevron_right, color: palette.muted),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
         Row(
           children: [
             Expanded(

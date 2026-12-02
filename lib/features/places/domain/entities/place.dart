@@ -69,6 +69,44 @@ class SavedPlace {
       );
 }
 
+/// Body of `POST /places` (find-or-create):
+/// `{ name, address?, latitude, longitude, provider?, providerPlaceId? }`.
+/// With a `providerPlaceId` the backend returns the existing place for that
+/// id; without one it always creates a new row.
+class PlaceInput {
+  const PlaceInput({
+    required this.name,
+    required this.latitude,
+    required this.longitude,
+    this.address,
+    this.provider,
+    this.providerPlaceId,
+  });
+
+  final String name;
+  final String? address;
+  final double latitude;
+  final double longitude;
+  final String? provider;
+  final String? providerPlaceId;
+
+  Map<String, dynamic> toJson() {
+    String? clean(String? text) {
+      final value = text?.trim();
+      return (value == null || value.isEmpty) ? null : value;
+    }
+
+    return {
+      'name': name.trim(),
+      'latitude': latitude,
+      'longitude': longitude,
+      'address': ?clean(address),
+      'provider': ?clean(provider),
+      'providerPlaceId': ?clean(providerPlaceId),
+    };
+  }
+}
+
 /// What the Add place form sends.
 class NewPlaceInput {
   const NewPlaceInput({

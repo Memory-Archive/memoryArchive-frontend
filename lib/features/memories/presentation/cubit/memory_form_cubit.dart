@@ -386,12 +386,20 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
 
     switch (result) {
       case ApiFailure(:final error):
+        // The pending auto-save was cancelled above, so write the draft now:
+        // otherwise the latest edits (or the whole draft) would be lost.
+        DateTime? draftSavedAt;
+        if (!isEditing) draftSavedAt = await _writeDraft();
+        if (isClosed) return;
         emit(state.copyWith(
+          draftSavedAt: draftSavedAt,
           status: MemoryFormStatus.ready,
           error: error,
-          message: error.isNotImplemented
-              ? "Saving memories isn't on the server yet. Your draft is kept on this phone."
-              : null,
+          message: isEditing
+              ? null
+              : error.isNotImplemented
+                  ? "Saving memories isn't on the server yet. Saved to Drafts on this phone."
+                  : "Couldn't save to the server. Saved to Drafts on this phone.",
         ));
       case ApiSuccess(:final data):
         var notUploaded = false;

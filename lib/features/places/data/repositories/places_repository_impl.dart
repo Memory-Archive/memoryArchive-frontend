@@ -36,15 +36,18 @@ class PlacesRepositoryImpl implements PlacesRepository {
       safeApiCall(() async => (await _remote.nearbyPlaces(latitude, longitude, radiusKm)).items);
 
   @override
+  Future<ApiResult<Place>> createPlace(PlaceInput input) => safeApiCall(() => _remote.createPlace(input.toJson()));
+
+  @override
   Future<ApiResult<SavedPlace>> addPlace(NewPlaceInput input) => safeApiCall(() async {
         // Places added by hand have no provider id, so the backend always
         // creates a new row for them.
-        final place = await _remote.createPlace({
-          'name': input.name.trim(),
-          'address': _orNull(input.address),
-          'latitude': input.latitude,
-          'longitude': input.longitude,
-        });
+        final place = await _remote.createPlace(PlaceInput(
+          name: input.name,
+          address: input.address,
+          latitude: input.latitude,
+          longitude: input.longitude,
+        ).toJson());
         return _remote.createSavedPlace({
           'placeId': place.id,
           'status': input.status.apiValue,

@@ -17,16 +17,21 @@ import '../../domain/repositories/places_repository.dart';
 import '../cubit/place_form_cubit.dart';
 
 /// Add place ([placeId] null) or Edit place.
+///
+/// With [forMemory] (opened from New memory) it only creates the place
+/// (`POST /places`) and pops with the created [Place].
 class PlaceFormScreen extends StatelessWidget {
-  const PlaceFormScreen({super.key, this.placeId});
+  const PlaceFormScreen({super.key, this.placeId, this.forMemory = false});
 
   /// The saved place's id when editing.
   final String? placeId;
+  final bool forMemory;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => PlaceFormCubit(getIt<PlacesRepository>(), savedPlaceId: placeId)..start(),
+      create: (_) =>
+          PlaceFormCubit(getIt<PlacesRepository>(), savedPlaceId: placeId, forMemory: forMemory)..start(),
       child: const _PlaceFormView(),
     );
   }
@@ -72,7 +77,9 @@ class _PlaceFormViewState extends State<_PlaceFormView> {
     }
     if (state.message != null) showAppSnackBar(context, state.message!);
     if (state.status == PlaceFormStatus.saved) {
-      if (context.canPop()) {
+      if (context.read<PlaceFormCubit>().forMemory) {
+        if (context.canPop()) context.pop<Place>(state.createdPlace);
+      } else if (context.canPop()) {
         context.pop(true);
       } else {
         context.go(AppRoutes.places);
@@ -116,6 +123,7 @@ class _PlaceFormViewState extends State<_PlaceFormView> {
         }
 
         final editing = cubit.isEditing;
+        final forMemory = cubit.forMemory;
         return Scaffold(
           body: SafeArea(
             child: Form(
@@ -194,25 +202,27 @@ class _PlaceFormViewState extends State<_PlaceFormView> {
                       ),
                     ),
                   ],
-                  AppGap.h16,
-                  Text('Status', style: AppTextStyles.label()),
-                  AppGap.h6,
-                  SegmentedButton<PlaceStatus>(
-                    segments: [
-                      for (final status in PlaceStatus.values)
-                        ButtonSegment(value: status, label: Text(status.label)),
-                    ],
-                    selected: {state.placeStatus},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (selection) => cubit.setStatus(selection.first),
-                  ),
-                  AppGap.h16,
-                  AppTextField(
-                    label: 'Note (optional)',
-                    controller: _notes,
-                    hint: 'Go before 9 when the tour buses arrive…',
-                    maxLength: NewPlaceInput.notesMax,
-                  ),
+                  if (!forMemory) ...[
+                    AppGap.h16,
+                    Text('Status', style: AppTextStyles.label()),
+                    AppGap.h6,
+                    SegmentedButton<PlaceStatus>(
+                      segments: [
+                        for (final status in PlaceStatus.values)
+                          ButtonSegment(value: status, label: Text(status.label)),
+                      ],
+                      selected: {state.placeStatus},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (selection) => cubit.setStatus(selection.first),
+                    ),
+                    AppGap.h16,
+                    AppTextField(
+                      label: 'Note (optional)',
+                      controller: _notes,
+                      hint: 'Go before 9 when the tour buses arrive…',
+                      maxLength: NewPlaceInput.notesMax,
+                    ),
+                  ],
                   if (state.error != null && state.error!.fieldErrors.isEmpty && !state.error!.isNotImplemented) ...[
                     AppGap.h16,
                     FormErrorBanner(message: state.error!.message),
