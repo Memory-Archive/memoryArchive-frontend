@@ -10,6 +10,8 @@ import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/home/presentation/cubit/home_cubit.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
+import '../../features/map/presentation/cubit/map_cubit.dart';
+import '../../features/map/presentation/screens/map_screen.dart';
 import '../../features/memories/presentation/screens/create_memory_screen.dart';
 import '../../features/memories/presentation/screens/edit_memory_screen.dart';
 import '../../features/memories/presentation/screens/memory_details_screen.dart';
@@ -177,11 +179,19 @@ class AppRouter {
           MemoryDetailsScreen(memoryId: state.pathParameters['memoryId'] ?? ''),
     ),
 
-    // Places. `/places/new` must come before `/places/:placeId`.
+    // Places. `/places/new` and `/places/map` must come before
+    // `/places/:placeId`.
     GoRoute(
       path: AppRoutes.addPlace,
       // `extra: true` = opened from New memory: create the place and return it.
       builder: (context, state) => PlaceFormScreen(forMemory: state.extra == true),
+    ),
+    GoRoute(
+      path: AppRoutes.placesMap,
+      builder: (context, state) => BlocProvider(
+        create: (_) => getIt<MapCubit>()..load(),
+        child: const MapScreen(),
+      ),
     ),
     GoRoute(
       path: AppRoutes.editPlace,
