@@ -216,7 +216,11 @@ class _Pill extends StatelessWidget {
       width: 52,
       height: 30,
       decoration: BoxDecoration(
-        color: on ? Sky.dayAccent : const Color.fromRGBO(255, 255, 255, .18),
+        color: on
+            ? Sky.dayAccent
+            : SkyTokens.of(context).day
+                ? const Color.fromRGBO(18, 32, 28, .16)
+                : const Color.fromRGBO(255, 255, 255, .18),
         borderRadius: BorderRadius.circular(999),
       ),
       child: AnimatedAlign(

@@ -520,11 +520,14 @@ class SkyChip extends StatelessWidget {
         ),
         boxShadow: selected ? const [BoxShadow(color: Color(0x592FE0A0), blurRadius: 14)] : null,
       ),
-      alignment: Alignment.center,
-      child: Text(label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Sky.body2(size: 12, weight: selected ? FontWeight.w700 : FontWeight.w500, color: fg)),
+      // widthFactor keeps the chip as wide as its label (not the full row).
+      child: Align(
+        widthFactor: 1,
+        child: Text(label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Sky.body2(size: 12, weight: selected ? FontWeight.w700 : FontWeight.w500, color: fg)),
+      ),
     );
     if (onTap == null) return chip;
     return Semantics(

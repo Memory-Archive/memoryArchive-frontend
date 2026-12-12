@@ -1313,6 +1313,7 @@ class _ThrowStageState extends State<_ThrowStage> {
                     Text(_weak ? 'Harder!' : 'Fling it up to save', style: Sky.body2(size: 13, color: tokens.body)),
                     const SizedBox(height: 10),
                     SkyLink(label: 'Save without throwing', size: 13, onTap: () async {
+                      final cubit = context.read<MemoryFormCubit>();
                       setState(() {
                         _phase = _Phase.flying;
                         _flyT = 0;
@@ -1320,7 +1321,7 @@ class _ThrowStageState extends State<_ThrowStage> {
                       });
                       await widget.onThrow();
                       if (!mounted) return;
-                      if (context.read<MemoryFormCubit>().state.status == MemoryFormStatus.saved) {
+                      if (cubit.state.status == MemoryFormStatus.saved) {
                         setState(() => _saveDone = true);
                       } else {
                         setState(() {
