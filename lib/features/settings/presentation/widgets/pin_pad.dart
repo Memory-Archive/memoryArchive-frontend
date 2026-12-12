@@ -1,114 +1,235 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../../../../core/themes/app_colors.dart';
-import '../../../../core/themes/app_palette.dart';
-import '../../../../core/themes/app_spacing.dart';
-import '../../../../core/themes/app_text_styles.dart';
+import '../../../../core/sky/sky_scene.dart';
+import '../../../../core/sky/sky_theme.dart';
+import '../../../../core/sky/sky_widgets.dart';
 
-/// Four dots and a number keypad. Calls [onCompleted] with the 4 digits.
-class PinPad extends StatefulWidget {
-  const PinPad({super.key, required this.onCompleted, this.length = 4, this.error});
+class _PinStar {
+  _PinStar(this.x, this.y0) : y = y0;
 
-  final int length;
-  final ValueChanged<String> onCompleted;
-
-  /// Shown under the dots ("Wrong PIN. Try again."). Changing it clears the
-  /// typed digits.
-  final String? error;
-
-  @override
-  State<PinPad> createState() => _PinPadState();
+  final double x, y0; // design frame
+  double y, k = 0, vy = 0;
+  bool fall = false;
 }
 
-class _PinPadState extends State<PinPad> {
-  String _pin = '';
+/// The four stars of the App lock design ("Light your 4 stars"). Each digit
+/// lights one star and links it to the one before; a wrong PIN makes them
+/// fall. Painted on the screen's sky by [paint].
+class PinStars {
+  PinStars({this.length = 4})
+      : _stars = [for (var i = 0; i < length; i++) _PinStar(105 + i * 60.0 * 4 / length, i.isEven ? 290 : 250)];
 
-  @override
-  void didUpdateWidget(PinPad oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.error != oldWidget.error) _pin = '';
+  final int length;
+  final List<_PinStar> _stars;
+  String pin = '';
+
+  /// Adds or removes a digit (`⌫`). Returns the PIN once [length] digits are in.
+  String? press(String d, SkyController sky) {
+    if (d == '⌫') {
+      if (pin.isNotEmpty) pin = pin.substring(0, pin.length - 1);
+    } else if (pin.length < length) {
+      pin += d;
+      final s = _stars[pin.length - 1];
+      sky.burst(sky.at(s.x, s.y), 14, speed: 3);
+      HapticFeedback.selectionClick();
+    }
+    for (var i = 0; i < length; i++) {
+      final s = _stars[i];
+      if (!s.fall) s.k = i < pin.length ? 1 : 0;
+    }
+    return pin.length == length ? pin : null;
   }
 
-  void _tap(String digit) {
-    if (_pin.length >= widget.length) return;
-    setState(() => _pin += digit);
-    if (_pin.length == widget.length) {
-      final pin = _pin;
-      Future<void>.delayed(const Duration(milliseconds: 120), () {
-        if (!mounted) return;
-        setState(() => _pin = '');
-        widget.onCompleted(pin);
-      });
+  /// All four light up and burst (unlocked / saved).
+  void success(SkyController sky) {
+    for (final s in _stars) {
+      sky.burst(sky.at(s.x, s.y), 30, speed: 5);
+    }
+    HapticFeedback.mediumImpact();
+  }
+
+  /// The stars fall and the PIN clears (wrong PIN / didn't match).
+  void fail() {
+    for (final s in _stars) {
+      s
+        ..fall = true
+        ..vy = -3;
+    }
+    pin = '';
+    HapticFeedback.heavyImpact();
+  }
+
+  void clear() {
+    pin = '';
+    for (final s in _stars) {
+      if (!s.fall) s.k = 0;
     }
   }
 
-  void _delete() {
-    if (_pin.isEmpty) return;
-    setState(() => _pin = _pin.substring(0, _pin.length - 1));
+  void paint(Canvas canvas, Size size, SkyController sky) {
+    final dt = sky.dt, t = sky.t, u = sky.s;
+    final line = Paint()
+      ..color = Sky.soft.withValues(alpha: .7)
+      ..strokeWidth = 1.4;
+    for (var i = 1; i < length; i++) {
+      final a = _stars[i - 1], b = _stars[i];
+      if (a.k > .5 && b.k > .5 && !a.fall) canvas.drawLine(sky.at(a.x, a.y), sky.at(b.x, b.y), line);
+    }
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = Sky.mint.withValues(alpha: .4);
+    for (var i = 0; i < length; i++) {
+      final s = _stars[i];
+      if (s.fall) {
+        s.vy += .5 * dt;
+        s.y += s.vy * dt;
+        if (s.y > Sky.designHeight + 30) {
+          s
+            ..fall = false
+            ..y = s.y0
+            ..k = 0;
+        }
+      }
+      canvas.drawCircle(sky.at(s.x, s.y0), 12 * u, ring);
+      final p = sky.at(s.x, s.y);
+      final r = 1 + s.k * 3 + (s.k > 0 ? math.sin(t * 4 + i) * .4 : 0);
+      drawStar(canvas, p.dx, p.dy, r, .25 + s.k * .75, day: sky.day);
+    }
   }
+}
+
+/// Round 66px keys, 1 to 9, 0 and ⌫, from the App lock design.
+class SkyKeypad extends StatelessWidget {
+  const SkyKeypad({super.key, required this.onKey, this.enabled = true});
+
+  final ValueChanged<String> onKey;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    Widget key(String label, {VoidCallback? onTap, Widget? child, String? semantics}) => SizedBox(
-          width: 76,
-          height: 64,
-          child: TextButton(
-            onPressed: onTap,
-            style: TextButton.styleFrom(foregroundColor: palette.ink, shape: const CircleBorder()),
-            child: child ??
-                Text(label, semanticsLabel: semantics, style: AppTextStyles.display(size: 26, color: palette.ink)),
+    final tokens = SkyTokens.of(context);
+    Widget key(String l) {
+      if (l.isEmpty) return const SizedBox(width: 66, height: 66);
+      final del = l == '⌫';
+      return Semantics(
+        button: true,
+        label: del ? 'Delete' : l,
+        excludeSemantics: true,
+        child: Material(
+          color: tokens.day ? const Color.fromRGBO(255, 255, 255, .6) : const Color.fromRGBO(13, 22, 30, .5),
+          shape: CircleBorder(side: BorderSide(color: del ? Colors.transparent : Sky.mint.withValues(alpha: .25))),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: enabled ? () => onKey(l) : null,
+            child: SizedBox(
+              width: 66,
+              height: 66,
+              child: Center(child: Text(l, style: Sky.body2(size: 26, weight: FontWeight.w500, color: tokens.fg))),
+            ),
           ),
-        );
+        ),
+      );
+    }
 
+    const rows = [
+      ['1', '2', '3'],
+      ['4', '5', '6'],
+      ['7', '8', '9'],
+      ['', '0', '⌫'],
+    ];
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(
-          label: '${_pin.length} of ${widget.length} digits entered',
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+        for (var r = 0; r < rows.length; r++) ...[
+          if (r > 0) const SizedBox(height: 14),
+          Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              for (var i = 0; i < widget.length; i++)
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i < _pin.length ? palette.accent : Colors.transparent,
-                    border: Border.all(color: palette.accent, width: 1.6),
-                  ),
+              for (var c = 0; c < 3; c++) ...[
+                if (c > 0) const SizedBox(width: 30),
+                key(rows[r][c]),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The shared App lock layout: kicker, heading, a message that shakes on
+/// error, and the keypad, over a sky painted with [PinStars].
+class PinLockLayout extends StatelessWidget {
+  const PinLockLayout({
+    super.key,
+    required this.kicker,
+    required this.headingBefore,
+    required this.headingAccent,
+    required this.message,
+    required this.onKey,
+    this.error = false,
+    this.shake = 0,
+    this.keypadEnabled = true,
+    this.footer,
+    this.leading,
+  });
+
+  final String kicker;
+  final String headingBefore;
+  final String headingAccent;
+  final String message;
+  final bool error;
+  final int shake;
+  final ValueChanged<String> onKey;
+  final bool keypadEnabled;
+  final Widget? footer;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SkyTokens.of(context);
+    final h = MediaQuery.sizeOf(context).height;
+    final top = MediaQuery.paddingOf(context).top;
+    return Stack(
+      children: [
+        if (leading != null) Positioned(left: 22, top: 22, child: leading!),
+        Positioned(
+          left: 22,
+          right: 22,
+          top: h * 90 / Sky.designHeight - top,
+          child: Column(
+            children: [
+              Text(kicker, textAlign: TextAlign.center, style: Sky.label(color: tokens.muted).copyWith(letterSpacing: 12 * .16)),
+              const SizedBox(height: 8),
+              SkyHeading(before: headingBefore, accent: headingAccent, size: 36, align: TextAlign.center),
+              const SizedBox(height: 8),
+              Shake(
+                trigger: shake,
+                child: Text(
+                  message,
+                  key: ValueKey(message),
+                  textAlign: TextAlign.center,
+                  style: Sky.body2(size: 14, color: error ? Sky.error : tokens.muted),
                 ),
+              ),
             ],
           ),
         ),
-        SizedBox(
-          height: 32,
-          child: Center(
-            child: widget.error == null
-                ? null
-                : Text(widget.error!, style: AppTextStyles.body(size: 13, color: AppColors.error)),
+        Positioned(
+          left: 22,
+          right: 22,
+          top: h * 420 / Sky.designHeight - top,
+          bottom: footer == null ? 16 : 70,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topCenter,
+            child: SkyKeypad(onKey: onKey, enabled: keypadEnabled),
           ),
         ),
-        AppGap.h8,
-        for (final row in const [
-          ['1', '2', '3'],
-          ['4', '5', '6'],
-          ['7', '8', '9'],
-        ])
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [for (final d in row) key(d, onTap: () => _tap(d))],
-          ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const SizedBox(width: 76, height: 64),
-            key('0', onTap: () => _tap('0')),
-            key('', onTap: _delete, child: Icon(Icons.backspace_outlined, color: palette.ink, semanticLabel: 'Delete')),
-          ],
-        ),
+        if (footer != null) Positioned(left: 22, right: 22, bottom: 16, child: Center(child: footer)),
       ],
     );
   }

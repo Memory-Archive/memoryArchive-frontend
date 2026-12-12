@@ -7,6 +7,16 @@ import 'app_spacing.dart';
 import 'app_text_styles.dart';
 
 abstract final class AppTheme {
+  /// Space Grotesk, the body font of the constellation design. Falls back to
+  /// the platform font when Google Fonts can't load it (tests, offline).
+  static TextTheme _textTheme(TextTheme base) {
+    try {
+      return GoogleFonts.spaceGroteskTextTheme(base);
+    } catch (_) {
+      return base;
+    }
+  }
+
   static ThemeData get light => _build(Brightness.light, AppPalette.light);
 
   static ThemeData get dark => _build(Brightness.dark, AppPalette.dark);
@@ -34,7 +44,7 @@ abstract final class AppTheme {
 
     return base.copyWith(
       extensions: [palette],
-      textTheme: GoogleFonts.dmSansTextTheme(base.textTheme).apply(
+      textTheme: _textTheme(base.textTheme).apply(
         bodyColor: palette.ink,
         displayColor: palette.ink,
       ),
