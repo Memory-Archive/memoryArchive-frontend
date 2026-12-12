@@ -9,6 +9,7 @@ import '../../../../core/themes/app_palette.dart';
 import '../../../../core/themes/app_spacing.dart';
 import '../../../../core/themes/app_text_styles.dart';
 import '../../../../core/widgets/app_bottom_nav.dart';
+import '../../../../core/widgets/circle_icon_button.dart';
 import '../../../../core/widgets/photo_views.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../domain/entities/place.dart';
@@ -48,6 +49,17 @@ class _PlacesView extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(child: Text('Places', style: AppTextStyles.display(size: 30, color: palette.ink))),
+                      CircleIconButton(
+                        icon: Icons.map_outlined,
+                        tooltip: 'Show on map',
+                        background: palette.card,
+                        foreground: palette.ink,
+                        onPressed: () async {
+                          await context.push(AppRoutes.placesMap);
+                          cubit.load();
+                        },
+                      ),
+                      AppGap.w8,
                       FilledButton.icon(
                         onPressed: () async {
                           final added = await context.push<bool>(AppRoutes.addPlace);
