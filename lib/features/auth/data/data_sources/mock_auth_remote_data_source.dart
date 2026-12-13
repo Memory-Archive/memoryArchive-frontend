@@ -9,7 +9,12 @@ import 'auth_remote_data_source.dart';
 /// one, including its error bodies:
 /// * any email and password log in, except `wrong@example.com` (401);
 /// * signing up with `taken@example.com` returns 409 with a field error;
-/// * forgot password returns 501, like the real backend this semester.
+/// * forgot password succeeds for any email (the real backend answers the
+///   same whether or not the account exists), except `soon@example.com`
+///   (501, as before backend PR #14) and `limit@example.com` (429);
+/// * reset password succeeds for any token, except `expired`, `used` and
+///   `invalid` (all the same 400: the backend doesn't tell them apart) and
+///   `soon` (501).
 class MockAuthRemoteDataSource implements AuthRemoteDataSource {
   final Map<String, UserDto> _accounts = {};
   int _tokenCounter = 0;
@@ -72,7 +77,27 @@ class MockAuthRemoteDataSource implements AuthRemoteDataSource {
   @override
   Future<void> forgotPassword(String email) async {
     await mockDelay();
-    throw mockHttpError(ApiEndpoints.forgotPassword, 501, {'message': 'Not implemented yet'});
+    if (email == 'soon@example.com') {
+      throw mockHttpError(ApiEndpoints.forgotPassword, 501, {'message': 'Not implemented yet'});
+    }
+    if (email == 'limit@example.com') {
+      throw mockHttpError(ApiEndpoints.forgotPassword, 429, {
+        'message': 'Too many password reset attempts. Please try again in 15 minutes',
+      });
+    }
+  }
+
+  @override
+  Future<void> resetPassword({required String token, required String password}) async {
+    await mockDelay();
+    if (token == 'expired' || token == 'used' || token == 'invalid') {
+      throw mockHttpError(ApiEndpoints.resetPassword, 400, {
+        'message': 'This reset link is invalid or has expired',
+      });
+    }
+    if (token == 'soon') {
+      throw mockHttpError(ApiEndpoints.resetPassword, 501, {'message': 'Not implemented yet'});
+    }
   }
 
   TokenPair _newTokens() {
