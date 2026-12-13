@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -15,10 +16,16 @@ import '../widgets/auth_layout.dart';
 
 /// Forgot password: "Lost your way?" Calls `POST /auth/forgot-password`.
 /// When the link goes out, a comet flies into the envelope constellation.
-/// While the backend still answers 501, the screen says reset isn't
-/// available yet instead of showing an error.
+/// The confirmation is the same for every email, so the screen never tells
+/// whether an email has an account. A backend without password reset
+/// answers 501, and the screen says reset isn't available yet instead of
+/// showing an error.
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
+
+  /// Wait before another link can be requested. The backend allows 5
+  /// requests per 15 minutes from one network.
+  static const Duration resendCooldown = Duration(seconds: 60);
 
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
@@ -37,10 +44,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   int _shake = 0;
   String _sentTo = '';
 
+  /// Seconds until "Send another comet" works again.
+  int _cooldownLeft = 0;
+  Timer? _cooldown;
+
   static const double _envX = 300, _envY = 150;
 
   @override
   void dispose() {
+    _cooldown?.cancel();
     _email.dispose();
     _sky.dispose();
     super.dispose();
@@ -57,6 +69,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   void _back() => context.canPop() ? context.pop() : context.go(AppRoutes.login);
+
+  void _startCooldown() {
+    _cooldown?.cancel();
+    setState(() => _cooldownLeft = ForgotPasswordScreen.resendCooldown.inSeconds);
+    _cooldown = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() => _cooldownLeft--);
+      if (_cooldownLeft <= 0) timer.cancel();
+    });
+  }
 
   static double _ease(double k) => k < .5 ? 4 * k * k * k : 1 - math.pow(-2 * k + 2, 3).toDouble() / 2;
 
@@ -115,12 +136,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         if (state.status == ForgotPasswordStatus.sent) {
           HapticFeedback.selectionClick();
           _comets.add(_Comet());
+          _startCooldown();
         }
         if (state.status == ForgotPasswordStatus.failure) setState(() => _shake++);
       },
       builder: (context, state) {
-        final sent = state.status == ForgotPasswordStatus.sent;
+        // Stays true while sending again, or when sending again fails.
+        final sent = state.hasSent;
         final unavailable = state.status == ForgotPasswordStatus.unavailable;
+        final coolingDown = sent && _cooldownLeft > 0;
         return AuthLayout(
           controller: _sky,
           layers: [_paint],
@@ -130,7 +154,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             const SkyHeading(before: 'Lost your\n', accent: 'way?', size: 44),
             const SizedBox(height: 10),
             Text(
-              'We will send a comet to your inbox with a link to set a new password.',
+              'We will send a comet to your inbox with a link to set a new password. '
+              'The link works once, for 30 minutes.',
               style: Sky.body2(size: 15, color: tokens.muted, height: 1.5),
             ),
             const SizedBox(height: 28),
@@ -152,18 +177,23 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         Validators.required('Enter your email'),
                         Validators.email(),
                       ]),
-                      serverError: state.error?.messageFor('email'),
+                      serverError: state.fieldError('email'),
+                      onChanged: (_) => context.read<ForgotPasswordCubit>().clearError(),
                       onSubmitted: (_) => _submit(),
                     ),
                     const SizedBox(height: 14),
-                    if (state.status == ForgotPasswordStatus.failure && state.error != null) ...[
-                      SkyErrorNote(state.error!.message),
+                    if (state.bannerMessage != null) ...[
+                      SkyErrorNote(state.bannerMessage!),
                       const SizedBox(height: 12),
                     ],
                     SkyButton(
-                      label: sent ? 'Send another comet' : 'Send reset link',
+                      label: !sent
+                          ? 'Send reset link'
+                          : coolingDown
+                              ? 'Send another comet in $_cooldownLeft s'
+                              : 'Send another comet',
                       loading: state.isSubmitting,
-                      onPressed: unavailable ? null : _submit,
+                      onPressed: unavailable || coolingDown ? null : _submit,
                     ),
                   ],
                 ),
@@ -185,12 +215,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       const SizedBox(height: 6),
                       Text(
                         sent
-                            ? 'If an account uses $_sentTo, a reset link is waiting there. It works once.'
+                            ? 'If an account uses $_sentTo, a reset link is waiting there. '
+                                'It works once, for 30 minutes.'
                             : 'Password reset is coming in the next version. If you remember your password, go back and log in.',
                         style: Sky.body2(size: 14, color: tokens.muted, height: 1.45),
                       ),
                       const SizedBox(height: 12),
                       SkyLink(label: 'Back to log in', weight: FontWeight.w700, onTap: _back),
+                      if (sent) ...[
+                        const SizedBox(height: 10),
+                        SkyLink(
+                          label: 'I have a reset link',
+                          onTap: () => context.push(AppRoutes.resetPassword),
+                        ),
+                      ],
                     ],
                   ),
                 ),

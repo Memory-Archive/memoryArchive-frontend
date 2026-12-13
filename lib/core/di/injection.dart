@@ -11,6 +11,7 @@ import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/presentation/cubit/forgot_password_cubit.dart';
 import '../../features/auth/presentation/cubit/login_cubit.dart';
 import '../../features/auth/presentation/cubit/register_cubit.dart';
+import '../../features/auth/presentation/cubit/reset_password_cubit.dart';
 import '../../features/home/presentation/cubit/home_cubit.dart';
 import '../../features/memories/data/data_sources/memories_remote_data_source.dart';
 import '../../features/memories/data/data_sources/mock_memories_remote_data_source.dart';
@@ -77,7 +78,8 @@ void _registerAuth() {
     )
     ..registerFactory<LoginCubit>(() => LoginCubit(getIt<AuthRepository>()))
     ..registerFactory<RegisterCubit>(() => RegisterCubit(getIt<AuthRepository>()))
-    ..registerFactory<ForgotPasswordCubit>(() => ForgotPasswordCubit(getIt<AuthRepository>()));
+    ..registerFactory<ForgotPasswordCubit>(() => ForgotPasswordCubit(getIt<AuthRepository>()))
+    ..registerFactory<ResetPasswordCubit>(() => ResetPasswordCubit(getIt<AuthRepository>()));
 }
 
 void _registerMemories() {

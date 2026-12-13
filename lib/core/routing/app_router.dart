@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/cubit/forgot_password_cubit.dart';
 import '../../features/auth/presentation/cubit/login_cubit.dart';
 import '../../features/auth/presentation/cubit/register_cubit.dart';
+import '../../features/auth/presentation/cubit/reset_password_cubit.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
+import '../../features/auth/presentation/screens/reset_password_screen.dart';
 import '../../features/home/presentation/cubit/home_cubit.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/memories/presentation/screens/create_memory_screen.dart';
@@ -59,24 +61,43 @@ class AppRouter {
   /// PIN.
   String? _afterUnlock;
 
+  /// A public route (a password reset link, with its token) the app was
+  /// opened on, kept while the splash checks the saved session. In memory
+  /// only.
+  String? _pendingPublic;
+
+  String? _takePendingPublic() {
+    final pending = _pendingPublic;
+    _pendingPublic = null;
+    return pending;
+  }
+
   String? _redirect(BuildContext context, GoRouterState state) {
     final location = state.matchedLocation;
     final loggedOutRoute = AppRoutes.loggedOutRoutes.contains(location);
+    final publicRoute = AppRoutes.publicRoutes.contains(location);
 
     switch (_session.status) {
       case SessionStatus.unknown:
         // Still checking the saved session: stay on the splash.
+        if (publicRoute) _pendingPublic = state.uri.toString();
         return location == AppRoutes.splash ? null : AppRoutes.splash;
       case SessionStatus.unauthenticated:
         _afterUnlock = null;
         if (location == AppRoutes.splash) {
-          return _session.onboardingSeen ? AppRoutes.login : AppRoutes.onboarding;
+          return _takePendingPublic() ??
+              (_session.onboardingSeen ? AppRoutes.login : AppRoutes.onboarding);
         }
-        return loggedOutRoute ? null : AppRoutes.login;
+        return loggedOutRoute || publicRoute ? null : AppRoutes.login;
       case SessionStatus.authenticated:
         if (_lock.isLocked) {
           if (location == AppRoutes.lock) return null;
-          if (location != AppRoutes.splash && !loggedOutRoute) _afterUnlock = state.uri.toString();
+          if (location == AppRoutes.splash) {
+            final pending = _takePendingPublic();
+            if (pending != null) _afterUnlock = pending;
+          } else if (!loggedOutRoute) {
+            _afterUnlock = state.uri.toString();
+          }
           return AppRoutes.lock;
         }
         if (location == AppRoutes.lock) {
@@ -84,7 +105,9 @@ class AppRouter {
           _afterUnlock = null;
           return next;
         }
-        if (location == AppRoutes.splash || loggedOutRoute) return AppRoutes.home;
+        if (location == AppRoutes.splash) return _takePendingPublic() ?? AppRoutes.home;
+        if (publicRoute) return null;
+        if (loggedOutRoute) return AppRoutes.home;
         return null;
     }
   }
@@ -125,6 +148,13 @@ class AppRouter {
       builder: (context, state) => BlocProvider(
         create: (_) => getIt<ForgotPasswordCubit>(),
         child: const ForgotPasswordScreen(),
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.resetPassword,
+      builder: (context, state) => BlocProvider(
+        create: (_) => getIt<ResetPasswordCubit>(),
+        child: ResetPasswordScreen(token: state.uri.queryParameters['token']),
       ),
     ),
 

@@ -10,8 +10,9 @@ abstract final class ApiEndpoints {
   static const String login = '/auth/login'; // working
   static const String refresh = '/auth/refresh'; // working
   static const String logout = '/auth/logout'; // working
-  static const String forgotPassword = '/auth/forgot-password'; // 501
-  static const String resetPassword = '/auth/reset-password'; // 501
+  // Password reset: 501 on main, built in backend PR #14.
+  static const String forgotPassword = '/auth/forgot-password';
+  static const String resetPassword = '/auth/reset-password';
 
   /// Requests under this prefix never carry the access token and never
   /// trigger an automatic token refresh.

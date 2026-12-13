@@ -27,6 +27,8 @@ abstract interface class AuthRemoteDataSource {
   Future<void> logout(String refreshToken);
 
   Future<void> forgotPassword(String email);
+
+  Future<void> resetPassword({required String token, required String password});
 }
 
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
@@ -90,5 +92,14 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<void> forgotPassword(String email) async {
     await _dio.post<dynamic>(ApiEndpoints.forgotPassword, data: {'email': email});
+  }
+
+  /// 200 `{ message }` with no tokens: the user logs in again afterwards.
+  @override
+  Future<void> resetPassword({required String token, required String password}) async {
+    await _dio.post<dynamic>(
+      ApiEndpoints.resetPassword,
+      data: {'token': token, 'password': password},
+    );
   }
 }

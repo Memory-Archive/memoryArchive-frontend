@@ -86,6 +86,24 @@ class AuthRepositoryImpl implements AuthRepository {
       });
 
   @override
+  Future<ApiResult<bool>> resetPassword({required String token, required String password}) async {
+    final result = await safeApiCall(
+      () => _remote.resetPassword(token: token.trim(), password: password),
+    );
+    switch (result) {
+      case ApiSuccess():
+        // The backend revoked every session of the account, this device's too.
+        if (_session.isAuthenticated) {
+          await _tokens.clear();
+          _session.setUnauthenticated();
+        }
+        return const ApiSuccess(true);
+      case ApiFailure(:final error):
+        return ApiFailure(_resetError(error));
+    }
+  }
+
+  @override
   Future<void> restoreSession() async {
     try {
       await _restoreSession();
@@ -162,6 +180,24 @@ class AuthRepositoryImpl implements AuthRepository {
         ApiErrorType.forbidden => error.copyWith(message: 'This account has been disabled.'),
         _ => error,
       };
+
+  /// The backend answers 400 "This reset link is invalid or has expired",
+  /// without `details`, for an expired, used, replaced or unknown token, and
+  /// 400 "Validation failed" with `details[].path == 'token'` for a missing
+  /// one. Both mean the link can't be used: report them under `token`.
+  /// Password rule errors keep their own `password` field error.
+  ApiError _resetError(ApiError error) {
+    if (error.type != ApiErrorType.validation) return error;
+    final linkProblem = error.fieldErrors.isEmpty || error.messageFor('token') != null;
+    if (!linkProblem) return error;
+    return error.copyWith(
+      message: invalidResetLinkMessage,
+      fieldErrors: {...error.fieldErrors, 'token': invalidResetLinkMessage},
+    );
+  }
+
+  static const String invalidResetLinkMessage =
+      'This reset link is invalid, has expired or was already used.';
 
   /// 409 "email or username taken" may come without `details`; put the
   /// message under the right field anyway.
