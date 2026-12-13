@@ -25,6 +25,9 @@ import '../../features/places/domain/repositories/places_repository.dart';
 import '../../features/profile/data/data_sources/profile_remote_data_source.dart';
 import '../../features/profile/data/repositories/profile_repository_impl.dart';
 import '../../features/profile/domain/repositories/profile_repository.dart';
+import '../../features/sessions/data/data_sources/sessions_remote_data_source.dart';
+import '../../features/sessions/data/repositories/sessions_repository_impl.dart';
+import '../../features/sessions/domain/repositories/sessions_repository.dart';
 import '../../features/settings/presentation/cubit/settings_cubit.dart';
 import '../../features/splash/presentation/cubit/splash_cubit.dart';
 import '../constants/env.dart';
@@ -59,6 +62,7 @@ Future<void> configureDependencies() async {
   _registerMemories();
   _registerPlaces();
   _registerProfile();
+  _registerSessions();
   _registerScreens();
 
   getIt.registerSingleton<AppRouter>(AppRouter(getIt<SessionManager>(), getIt<AppLockService>()));
@@ -110,6 +114,16 @@ void _registerProfile() {
     )
     ..registerLazySingleton<ProfileRepository>(
       () => ProfileRepositoryImpl(getIt<ProfileRemoteDataSource>(), getIt<AuthRepository>()),
+    );
+}
+
+void _registerSessions() {
+  getIt
+    ..registerLazySingleton<SessionsRemoteDataSource>(
+      () => Env.useMock ? MockSessionsRemoteDataSource() : SessionsRemoteDataSourceImpl(getIt<Dio>()),
+    )
+    ..registerLazySingleton<SessionsRepository>(
+      () => SessionsRepositoryImpl(getIt<SessionsRemoteDataSource>(), getIt<TokenStorage>()),
     );
 }
 

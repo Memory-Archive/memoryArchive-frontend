@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/constants/app_strings.dart';
 import '../../../../core/helpers/form_status.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/sky/ghost_finger.dart';
@@ -14,6 +15,7 @@ import '../../../../core/sky/sky_widgets.dart';
 import '../../../../core/validation/validators.dart';
 import '../cubit/login_cubit.dart';
 import '../widgets/auth_layout.dart';
+import '../widgets/rate_limit_note.dart';
 
 /// Log in. Each letter of the password lights one of twelve stars. A wrong
 /// password makes them fall and shakes the form; the right one warps the sky
@@ -142,8 +144,16 @@ class _LoginScreenState extends State<LoginScreen> {
                           SkyLink(label: 'Forgot password?', size: 13, onTap: () => context.push(AppRoutes.forgotPassword)),
                         ],
                       ),
+                      if (state.blockedUntil != null) ...[
+                        const SizedBox(height: 12),
+                        RateLimitNote(
+                          message: state.error?.message ?? AppStrings.tooManyAttempts,
+                          until: state.blockedUntil!,
+                          onDone: context.read<LoginCubit>().unblock,
+                        ),
+                      ],
                       const SizedBox(height: 20),
-                      SkyButton(label: 'Log in', loading: state.isSubmitting, onPressed: _submit),
+                      SkyButton(label: 'Log in', loading: state.isSubmitting, onPressed: state.blockedUntil != null ? null : _submit),
                       const SizedBox(height: 16),
                       Wrap(
                         alignment: WrapAlignment.center,

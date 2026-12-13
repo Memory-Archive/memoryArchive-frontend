@@ -24,6 +24,7 @@ import '../../features/profile/presentation/screens/drafts_screen.dart';
 import '../../features/profile/presentation/screens/edit_profile_screen.dart';
 import '../../features/profile/presentation/screens/favourites_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
+import '../../features/sessions/presentation/screens/sessions_screen.dart';
 import '../../features/settings/presentation/cubit/settings_cubit.dart';
 import '../../features/settings/presentation/screens/app_lock_screen.dart';
 import '../../features/settings/presentation/screens/lock_screen.dart';
@@ -251,6 +252,10 @@ class AppRouter {
     GoRoute(
       path: AppRoutes.appLock,
       builder: (context, state) => const AppLockScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.devices,
+      builder: (context, state) => const SessionsScreen(),
     ),
   ];
 }

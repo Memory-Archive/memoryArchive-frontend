@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/constants/app_strings.dart';
 import '../../../../core/helpers/form_status.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/sky/sky_scene.dart';
@@ -14,6 +15,7 @@ import '../../../../core/validation/validators.dart';
 import '../cubit/register_cubit.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/password_strength_meter.dart';
+import '../widgets/rate_limit_note.dart';
 
 /// Sign up: "Name your star." The username grows a star at the top, and each
 /// step of password strength links one more star to it. Creating the account
@@ -244,11 +246,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         onSubmitted: (_) => _submit(),
                       ),
                       const SizedBox(height: 18),
+                      if (state.blockedUntil != null) ...[
+                        RateLimitNote(
+                          message: state.error?.message ?? AppStrings.tooManyAttempts,
+                          until: state.blockedUntil!,
+                          onDone: context.read<RegisterCubit>().unblock,
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       if (state.bannerMessage != null) ...[
                         SkyErrorNote(state.bannerMessage!),
                         const SizedBox(height: 12),
                       ],
-                      SkyButton(label: 'Create my sky', loading: state.isSubmitting, onPressed: _submit),
+                      SkyButton(label: 'Create my sky', loading: state.isSubmitting, onPressed: state.blockedUntil != null ? null : _submit),
                       const SizedBox(height: 14),
                       Wrap(
                         alignment: WrapAlignment.center,

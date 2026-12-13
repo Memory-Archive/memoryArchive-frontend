@@ -41,6 +41,9 @@ abstract final class AppRoutes {
   /// Set or change the app lock PIN.
   static const String appLock = '/settings/app-lock';
 
+  /// Active sessions: sign out one device or all the others.
+  static const String devices = '/settings/devices';
+
   /// Routes a logged-out user may see.
   static const Set<String> loggedOutRoutes = {onboarding, login, register, forgotPassword};
 
