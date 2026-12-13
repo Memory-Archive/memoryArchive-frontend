@@ -22,6 +22,11 @@ abstract final class ApiEndpoints {
   static const String me = '/users/me'; // GET, PATCH: working
   static const String myPassword = '/users/me/password'; // PATCH: 501
   static const String mySessions = '/users/me/sessions'; // 501
+  // Profile photo (DAW-69, not on the backend yet). PUT multipart/form-data,
+  // one file in the field `photo` (JPG, PNG or WebP, up to 5 MB).
+  // Answers `{ message, data: { user } }` with `user.photoUrl` set.
+  static const String myPhoto = '/users/me/photo';
+  static const String profilePhotoField = 'photo';
 
   // Memories. All 501 on main; `GET /memories` is built on the
   // `api/memories` branch. Query: page, limit (1–100), from, to, placeId,

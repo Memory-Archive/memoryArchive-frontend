@@ -33,6 +33,7 @@ already matches them: `api/memories` (list memories) and `api/saved-places`.
 | Then & Now | Pick two photos of the same spot; dates read from the photos | `/media-comparisons` (not called yet) | ⏳ 501 |
 | Profile | Name, @username, bio, memories · places · years, Favourites / Drafts tiles, memory grid | `GET /users/me` ✅, totals from `/memories` and `/saved-places` | partly |
 | Edit profile | Display name, username (409 "taken" shown under the field), bio with counter | `PATCH /users/me` | ✅ working |
+| Profile photo (DAW-133) | Camera button on Edit profile: gallery or camera, instant preview, upload progress ring, error + Try again; photo shows on Profile | `PUT /users/me/photo` (multipart, field `photo`) | ⏳ DAW-69 (shows "coming soon" until it's merged) |
 | Favourites | Memories and Places tabs | `GET /memories?favourite=true`, `GET /saved-places?favourite=true` | ⏳ |
 | Settings | Change password, Appearance (light / dark / system), App lock, About, **Log out** | `PATCH /users/me/password` ⏳, `POST /auth/logout` ✅ | partly |
 | App lock | 4-digit PIN on this phone, asked on start and after 30 s in the background; "Forgot PIN?" logs out | none (secure storage) | |

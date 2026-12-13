@@ -12,6 +12,7 @@ class UserDto {
     required this.email,
     this.displayName,
     this.bio,
+    this.photoUrl,
   });
 
   factory UserDto.fromJson(Map<String, dynamic> json) => UserDto(
@@ -20,6 +21,7 @@ class UserDto {
         email: readRequiredString(json, const ['email'], 'UserDto'),
         displayName: readString(json, const ['displayName', 'display_name']),
         bio: readString(json, const ['bio']),
+        photoUrl: readString(json, const ['photoUrl', 'photo_url', 'avatarUrl', 'avatar_url', 'profilePhotoUrl']),
       );
 
   factory UserDto.fromEntity(AppUser user) => UserDto(
@@ -28,6 +30,7 @@ class UserDto {
         email: user.email,
         displayName: user.displayName,
         bio: user.bio,
+        photoUrl: user.photoUrl,
       );
 
   final String id;
@@ -35,6 +38,7 @@ class UserDto {
   final String email;
   final String? displayName;
   final String? bio;
+  final String? photoUrl;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -42,6 +46,7 @@ class UserDto {
         'email': email,
         if (displayName != null) 'displayName': displayName,
         if (bio != null) 'bio': bio,
+        if (photoUrl != null) 'photoUrl': photoUrl,
       };
 
   AppUser toEntity() => AppUser(
@@ -50,5 +55,6 @@ class UserDto {
         email: email,
         displayName: displayName,
         bio: bio,
+        photoUrl: photoUrl,
       );
 }

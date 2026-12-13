@@ -1,3 +1,4 @@
+import '../../../../core/media/picked_photo.dart';
 import '../../../../core/networking/api_error.dart';
 import '../../../../core/networking/api_result.dart';
 import '../../../../core/networking/safe_api_call.dart';
@@ -56,5 +57,29 @@ class ProfileRepositoryImpl implements ProfileRepository {
       ));
     }
     return result;
+  }
+
+  @override
+  Future<ApiResult<AppUser>> uploadPhoto(PickedPhoto photo, {void Function(double progress)? onProgress}) async {
+    final result = await safeApiCall(() async => (await _remote.uploadPhoto(photo, onProgress: onProgress)).toEntity());
+    switch (result) {
+      case ApiSuccess(:final data):
+        await _auth.saveUser(data);
+        return result;
+      case ApiFailure(:final error):
+        // Until DAW-69 is merged the route is missing (404) or answers 501:
+        // treat both as "coming soon".
+        if (error.type == ApiErrorType.notFound) {
+          return const ApiFailure(ApiError(type: ApiErrorType.notImplemented, message: 'Profile photos are coming soon.', statusCode: 404));
+        }
+        if (error.type == ApiErrorType.notImplemented) {
+          return ApiFailure(error.copyWith(message: 'Profile photos are coming soon.'));
+        }
+        // 413 from the server or a proxy: the file is too big.
+        if (error.statusCode == 413) {
+          return ApiFailure(error.copyWith(message: 'This photo is too big. Choose one under 5 MB.'));
+        }
+        return result;
+    }
   }
 }
