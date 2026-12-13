@@ -150,6 +150,7 @@ class MockMemoriesRemoteDataSource implements MemoriesRemoteDataSource {
       'placeId': body['placeId'],
       'placeName': body['placeId'] == old?.placeId ? old?.placeName : null,
       'isFavourite': old?.isFavourite ?? false,
+      'visibility': body['visibility'] ?? old?.visibility ?? 'private',
     });
   }
 }

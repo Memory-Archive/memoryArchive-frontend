@@ -34,8 +34,8 @@ already matches them: `api/memories` (list memories) and `api/saved-places`.
 | Profile | Name, @username, bio, memories · places · years, Favourites / Drafts tiles, memory grid | `GET /users/me` ✅, totals from `/memories` and `/saved-places` | partly |
 | Edit profile | Display name, username (409 "taken" shown under the field), bio with counter | `PATCH /users/me` | ✅ working |
 | Favourites | Memories and Places tabs | `GET /memories?favourite=true`, `GET /saved-places?favourite=true` | ⏳ |
-| Settings | Change password, Appearance (light / dark / system), App lock, About, **Log out** | `PATCH /users/me/password` ⏳, `POST /auth/logout` ✅ | partly |
-| App lock | 4-digit PIN on this phone, asked on start and after 30 s in the background; "Forgot PIN?" logs out | none (secure storage) | |
+| Settings | Change password, Appearance (light / dark / system), App lock (PIN + **fingerprint / face**), **Privacy** (default visibility for new memories), About, **Log out** | `PATCH /users/me/password` ⏳, `POST /auth/logout` ✅ | partly |
+| App lock | 4-digit PIN on this phone, asked on start and after 30 s in the background; "Forgot PIN?" logs out. With fingerprint / face on, the system prompt opens first and the PIN pad is the fallback | none (secure storage) | |
 | Dark mode | Settings → Appearance; saved on the phone | none | |
 
 ## First-time setup
@@ -69,6 +69,7 @@ so `build_runner` isn't needed.
 | `exif` | Reading the date and GPS position saved inside a photo |
 | `geolocator` | "Use current" on Add place |
 | `crypto` | Hashing the app lock PIN before it's stored |
+| `local_auth` | Fingerprint / face unlock on top of the app lock PIN |
 
 ### Photos
 
@@ -117,6 +118,28 @@ CORS_ORIGIN=http://localhost:5000
 <application android:usesCleartextTraffic="true" ...>
 ```
 
+**Android, fingerprint / face unlock (`local_auth`):** run this once after
+`flutter create`, from the project root:
+
+```bash
+dart run tool/setup_android_biometrics.dart
+```
+
+It does these three things (do them by hand if it says it couldn't):
+
+1. `MainActivity.kt` extends `FlutterFragmentActivity` instead of `FlutterActivity`:
+   ```kotlin
+   import io.flutter.embedding.android.FlutterFragmentActivity
+
+   class MainActivity : FlutterFragmentActivity()
+   ```
+2. `AndroidManifest.xml`, above `<application>`:
+   `<uses-permission android:name="android.permission.USE_BIOMETRIC"/>`
+3. `android/app/build.gradle.kts`: `minSdk = maxOf(flutter.minSdkVersion, 24)`
+
+Then `flutter clean && flutter pub get`. Without step 1 the fingerprint
+prompt never opens (the PIN pad still works).
+
 **iOS:** `ios/Runner/Info.plist`, inside the main `<dict>`
 
 ```xml
@@ -128,6 +151,8 @@ CORS_ORIGIN=http://localhost:5000
 <string>Take a photo for a memory.</string>
 <key>NSLocationWhenInUseUsageDescription</key>
 <string>Save the place you're at.</string>
+<key>NSFaceIDUsageDescription</key>
+<string>Unlock Dawenha with Face ID.</string>
 ```
 
 ## Staying logged in
@@ -162,7 +187,7 @@ The user is refreshed from `GET /users/me` whenever Profile opens.
 | Password | 8–128 characters; changing it needs `{ currentPassword, newPassword }`, and the new one must be different |
 | Places | Places are **shared by everyone** (`/places`, find-or-create). Your own list is **saved places** (`/saved-places`): `status` is `planned` ("Want to visit") or `visited`, plus `notes` (up to 2000 characters) and `isFavourite`. A place's name and position can't be edited; only the saved place's status and note can |
 | Nearby | `GET /places?lat=&lng=&radiusKm=1` (nearest first) turns a photo's GPS into a place |
-| Memories | `title` 1–200, `description` up to 10 000, `memoryDate` `YYYY-MM-DD`, `memoryTime` `HH:MM:SS` or null, `placeId` (a **places** id, not a saved place id). `isFavourite` and `visibility` (always `private` this semester) |
+| Memories | `title` 1–200, `description` up to 10 000, `memoryDate` `YYYY-MM-DD`, `memoryTime` `HH:MM:SS` or null, `placeId` (a **places** id, not a saved place id). `isFavourite` and `visibility` (`private` or `friends`; New memory sends the default from Settings → Privacy, Edit doesn't send it) |
 | Sort | `GET /memories?sort=newest|oldest`; also `placeId`, `from`, `to`, `q` |
 
 All paths are in `lib/core/constants/api_endpoints.dart`.
@@ -195,6 +220,8 @@ done:
 | --- | --- | --- |
 | Drafts | shared preferences (`memories.drafts`) | Agreed for semester 1: no `is_draft` column |
 | App lock PIN | secure storage, salted SHA-256 | Never sent to the server |
+| Fingerprint / face unlock on/off | shared preferences (`security.biometric_unlock_enabled`) | The fingerprint itself never leaves the phone's system prompt |
+| Default visibility for new memories | shared preferences (`privacy.default_memory_visibility`) | Device setting; each memory's own `visibility` is saved on the server |
 | Appearance | shared preferences (`app.theme_mode`) | Device setting |
 | Photo date and place | read on the phone (EXIF) | Only fills the form |
 

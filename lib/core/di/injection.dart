@@ -29,6 +29,7 @@ import '../../features/settings/presentation/cubit/settings_cubit.dart';
 import '../../features/splash/presentation/cubit/splash_cubit.dart';
 import '../constants/env.dart';
 import '../networking/dio_factory.dart';
+import '../preferences/privacy_preferences.dart';
 import '../preferences/theme_controller.dart';
 import '../routing/app_router.dart';
 import '../security/app_lock_service.dart';
@@ -51,6 +52,7 @@ Future<void> configureDependencies() async {
     ..registerSingleton<SessionManager>(SessionManager(prefs))
     ..registerSingleton<ThemeController>(ThemeController(prefs))
     ..registerSingleton<AppLockService>(AppLockService(prefs, secureStorage))
+    ..registerSingleton<PrivacyPreferences>(PrivacyPreferences(prefs))
     ..registerSingleton<Dio>(
       createDio(tokenStorage: getIt<TokenStorage>(), session: getIt<SessionManager>()),
     );

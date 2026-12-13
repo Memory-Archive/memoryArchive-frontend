@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/preferences/privacy_preferences.dart';
 import '../../../../core/preferences/theme_controller.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/security/app_lock_service.dart';
+import '../../../../core/security/biometric_auth.dart';
 import '../../../../core/sky/sky_page.dart';
 import '../../../../core/sky/sky_scene.dart';
 import '../../../../core/sky/sky_theme.dart';
@@ -16,7 +18,8 @@ import '../cubit/settings_cubit.dart';
 import '../widgets/change_password_sheet.dart';
 
 /// Settings: turn the sky between Night and Day (the moon becomes a sun),
-/// app lock, account, change password and Log out (every star falls).
+/// app lock (PIN, plus fingerprint / face), privacy, account, change
+/// password and Log out (every star falls).
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -28,8 +31,86 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _sky = SkyController();
   final _theme = getIt<ThemeController>();
   final _lock = getIt<AppLockService>();
+  final _privacy = getIt<PrivacyPreferences>();
   double _sun = -1;
   bool _out = false;
+
+  /// Null until the phone has been asked.
+  BiometricSupport? _biometricSupport;
+  bool _biometricBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkBiometrics();
+  }
+
+  Future<void> _checkBiometrics() async {
+    final support = await _lock.biometricSupport();
+    if (mounted) setState(() => _biometricSupport = support);
+  }
+
+  /// Why the fingerprint / face row can't be used, or null if it can.
+  String? get _biometricBlockedReason {
+    if (!_lock.isEnabled) return 'Turn on App lock first';
+    return switch (_biometricSupport) {
+      null => 'Checking this phone…',
+      BiometricSupport.available => null,
+      BiometricSupport.notEnrolled => "Add a fingerprint or face in your phone's settings first",
+      BiometricSupport.unsupported => "This device doesn't support fingerprint or face unlock",
+    };
+  }
+
+  Future<void> _toggleBiometrics() async {
+    if (_biometricBusy || _biometricBlockedReason != null) return;
+    final turnOn = !_lock.isBiometricEnabled;
+    setState(() => _biometricBusy = true);
+    final now = await _lock.setBiometricEnabled(turnOn);
+    if (!mounted) return;
+    setState(() => _biometricBusy = false);
+    if (turnOn && !now) {
+      showSkyToast(context, "Fingerprint / face wasn't confirmed, so it's still off.");
+      _checkBiometrics(); // something may have changed on the phone
+    } else {
+      showSkyToast(context, now ? 'Fingerprint / face unlock is on.' : 'Fingerprint / face unlock is off.');
+    }
+  }
+
+  Future<void> _chooseVisibility() async {
+    final tokens = SkyTokens.of(context);
+    final current = _privacy.defaultVisibility;
+    final choice = await showModalBottomSheet<MemoryVisibility>(
+      context: context,
+      backgroundColor: tokens.day ? Colors.white : const Color(0xF20D161E),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                child: Text('Who sees your new memories?', style: Sky.body2(size: 16, weight: FontWeight.w700, color: tokens.fg)),
+              ),
+              for (final v in MemoryVisibility.values) ...[
+                GlassRow(
+                  leading: v == current ? '●' : '○',
+                  leadingColor: tokens.accent,
+                  title: v.label,
+                  subtitle: v.description,
+                  onTap: () => Navigator.of(sheet).pop(v),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    if (choice != null) await _privacy.setDefaultVisibility(choice);
+  }
 
   @override
   void dispose() {
@@ -120,7 +201,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _SettingRow(
                         icon: Icons.lock_outline_rounded,
                         title: 'App lock',
-                        subtitle: _lock.isEnabled ? 'PIN · on' : 'Off · ask for a PIN when the app opens',
+                        subtitle: !_lock.isEnabled
+                            ? 'Off · ask for a PIN when the app opens'
+                            : (_lock.isBiometricEnabled ? 'PIN + fingerprint / face · on' : 'PIN · on'),
                         trailing: _Pill(on: _lock.isEnabled),
                         semanticsToggled: _lock.isEnabled,
                         onTap: () => _lock.isEnabled ? _lock.disable() : context.push(AppRoutes.appLock),
@@ -129,10 +212,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const SizedBox(height: 10),
                         _SettingRow(symbol: '✳', title: 'Change PIN', subtitle: 'Light four new stars', onTap: () => context.push(AppRoutes.appLock)),
                       ],
+                      const SizedBox(height: 10),
+                      Builder(builder: (context) {
+                        final blocked = _biometricBlockedReason;
+                        final on = _lock.isBiometricEnabled;
+                        return _SettingRow(
+                          icon: Icons.fingerprint_rounded,
+                          title: 'Use fingerprint / face',
+                          subtitle: blocked ?? (on ? 'On · your PIN still works' : 'Unlock without typing your PIN'),
+                          trailing: _biometricBusy
+                              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                              : _Pill(on: on),
+                          semanticsToggled: on,
+                          enabled: blocked == null,
+                          onTap: _toggleBiometrics,
+                        );
+                      }),
                     ],
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 22),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 10),
+                  child: Text('PRIVACY', style: Sky.label(color: tokens.muted).copyWith(letterSpacing: 12 * .16)),
+                ),
+                ListenableBuilder(
+                  listenable: _privacy,
+                  builder: (context, _) => _SettingRow(
+                    icon: _privacy.defaultVisibility == MemoryVisibility.private ? Icons.lock_person_outlined : Icons.group_outlined,
+                    title: 'Default visibility for new memories',
+                    subtitle: '${_privacy.defaultVisibility.label} · ${_privacy.defaultVisibility.description}',
+                    onTap: _chooseVisibility,
+                  ),
+                ),
+                const SizedBox(height: 22),
                 _SettingRow(symbol: '✎', title: 'Account', subtitle: 'Name, username and bio', onTap: () => context.push(AppRoutes.editProfile)),
                 const SizedBox(height: 10),
                 _SettingRow(symbol: '⚿', title: 'Change password', subtitle: 'Keep your sky yours', onTap: () => showChangePasswordSheet(context)),
@@ -239,7 +352,16 @@ class _Pill extends StatelessWidget {
 }
 
 class _SettingRow extends StatelessWidget {
-  const _SettingRow({required this.title, required this.subtitle, required this.onTap, this.symbol, this.icon, this.trailing, this.semanticsToggled});
+  const _SettingRow({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.symbol,
+    this.icon,
+    this.trailing,
+    this.semanticsToggled,
+    this.enabled = true,
+  });
 
   final String title;
   final String subtitle;
@@ -249,14 +371,18 @@ class _SettingRow extends StatelessWidget {
   final Widget? trailing;
   final bool? semanticsToggled;
 
+  /// False: dimmed and not tappable; [subtitle] should say why.
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) {
     final tokens = SkyTokens.of(context);
-    return Semantics(
+    final card = Semantics(
       button: true,
+      enabled: enabled,
       toggled: semanticsToggled,
       child: GlassCard(
-        onTap: onTap,
+        onTap: enabled ? onTap : null,
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
@@ -283,5 +409,6 @@ class _SettingRow extends StatelessWidget {
         ),
       ),
     );
+    return enabled ? card : Opacity(opacity: .5, child: card);
   }
 }
