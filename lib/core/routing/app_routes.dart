@@ -8,6 +8,9 @@ abstract final class AppRoutes {
   static const String register = '/register';
   static const String forgotPassword = '/forgot-password';
 
+  /// Opened by the link in the password reset email, with `?token=...`.
+  static const String resetPassword = '/reset-password';
+
   /// App lock: shown by the router while the app is locked.
   static const String lock = '/lock';
 
@@ -40,6 +43,10 @@ abstract final class AppRoutes {
 
   /// Routes a logged-out user may see.
   static const Set<String> loggedOutRoutes = {onboarding, login, register, forgotPassword};
+
+  /// Routes anyone may see, logged in or not (a reset link can be opened
+  /// on a device where someone is logged in).
+  static const Set<String> publicRoutes = {resetPassword};
 
   static String memoryDetailsPath(String id) => '/memories/$id';
   static String editMemoryPath(String id) => '/memories/$id/edit';
