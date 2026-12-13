@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/preferences/privacy_preferences.dart';
 import '../../../places/domain/repositories/places_repository.dart';
 import '../../data/local/memory_drafts_store.dart';
 import '../../domain/repositories/memories_repository.dart';
@@ -26,6 +27,7 @@ class CreateMemoryScreen extends StatelessWidget {
         drafts: getIt<MemoryDraftsStore>(),
         draftId: draftId,
         initialPlace: placeId == null ? null : ChosenPlace(id: placeId!, name: placeName ?? 'Place'),
+        defaultVisibility: getIt<PrivacyPreferences>().defaultVisibility.apiValue,
       )..start(),
       child: const MemoryFormView(),
     );

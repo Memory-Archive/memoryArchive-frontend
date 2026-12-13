@@ -71,6 +71,7 @@ class MemoryInput {
     this.memoryTime,
     this.description,
     this.placeId,
+    this.visibility,
   });
 
   static const int titleMax = 200;
@@ -83,6 +84,10 @@ class MemoryInput {
   final String? memoryTime;
   final String? description;
   final String? placeId;
+
+  /// `private` or `friends`. Sent only when set (New memory sends the
+  /// default from Settings → Privacy); null leaves it as it is.
+  final String? visibility;
 }
 
 enum MemorySort { newest, oldest }

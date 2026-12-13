@@ -10,5 +10,7 @@ abstract final class StorageKeys {
   static const String onboardingSeen = 'app.onboarding_seen';
   static const String themeMode = 'app.theme_mode';
   static const String appLockEnabled = 'security.app_lock_enabled';
+  static const String biometricUnlockEnabled = 'security.biometric_unlock_enabled';
+  static const String defaultMemoryVisibility = 'privacy.default_memory_visibility';
   static const String memoryDrafts = 'memories.drafts';
 }
