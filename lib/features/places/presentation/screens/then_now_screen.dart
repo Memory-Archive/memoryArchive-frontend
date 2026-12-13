@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/helpers/date_format.dart';
-import '../../../../core/media/picked_photo.dart';
 import '../../../../core/networking/api_result.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/sky/ghost_finger.dart';
@@ -14,15 +13,20 @@ import '../../../../core/sky/sky_page.dart';
 import '../../../../core/sky/sky_scene.dart';
 import '../../../../core/sky/sky_theme.dart';
 import '../../../../core/sky/sky_widgets.dart';
+import '../../../memories/domain/repositories/memories_repository.dart';
 import '../../domain/repositories/places_repository.dart';
+import '../widgets/memory_photo_picker_sheet.dart';
 
-/// Then & Now: two photos of the same spot, one over the other. Drag the
-/// stardust divider to wipe between them; "then" is warmed with sepia.
-/// The dates come from the photos.
+/// Then & Now (DAW-53): two photos from the memories at a place, one over
+/// the other. Drag the stardust divider to wipe between them; "then" is
+/// warmed with sepia. The dates are the memories' dates.
 ///
-/// Comparisons are made on the phone. Saving them needs
-/// `POST /media-comparisons`, which answers 501 for now, and photos that are
-/// already uploaded, which the server can't receive yet.
+/// It opens with the oldest and the newest photo here; "Change" picks
+/// another from the place's memories (`GET /memories?placeId=`). Real photo
+/// URLs need DAW-34 (`media[].url`); mock mode uses sample photos.
+///
+/// Comparisons are only shown, not saved: `POST /media-comparisons`
+/// answers 501 for now.
 class ThenNowScreen extends StatefulWidget {
   const ThenNowScreen({super.key, required this.placeId});
 
@@ -34,12 +38,19 @@ class ThenNowScreen extends StatefulWidget {
 }
 
 class _ThenNowScreenState extends State<ThenNowScreen> {
-  final _picker = PhotoPicker();
   final _sky = SkyController();
   final _images = SkyImages();
-  PickedPhoto? _then;
-  PickedPhoto? _now;
+  MemoryPhoto? _then;
+  MemoryPhoto? _now;
   String? _placeName;
+
+  /// Photos from the memories here, oldest first.
+  List<MemoryPhoto> _photos = const [];
+  bool _loading = true;
+  String? _error;
+
+  /// How many memories at a place are searched for photos.
+  static const int _memoryLimit = 50;
   double _split = .5, _tgt = .5, _last = .5;
   bool _dragging = false;
 
@@ -69,32 +80,77 @@ class _ThenNowScreenState extends State<ThenNowScreen> {
     super.dispose();
   }
 
+  /// The saved place, then the photos from its memories. Starts with the
+  /// oldest as "then" and the newest as "now".
   Future<void> _loadPlace() async {
     final result = await getIt<PlacesRepository>().getSavedPlace(widget.placeId);
     if (!mounted) return;
-    if (result case ApiSuccess(:final data)) setState(() => _placeName = data.name);
-  }
-
-  Future<void> _pick(bool isThen) async {
-    try {
-      final photo = await _picker.pickOne();
-      if (photo == null || !mounted) return;
-      setState(() {
-        if (isThen) {
-          _then = photo;
-        } else {
-          _now = photo;
-        }
-      });
-      _sky.burst(_sky.at(isThen ? 110 : 280, 360), 30, speed: 4);
-    } catch (_) {
-      if (mounted) showSkyToast(context, "Couldn't open your photos.");
+    switch (result) {
+      case ApiFailure(:final error):
+        setState(() {
+          _loading = false;
+          _error = error.message;
+        });
+      case ApiSuccess(:final data):
+        setState(() => _placeName = data.name);
+        final memories = await getIt<MemoriesRepository>().getPage(limit: _memoryLimit, placeId: data.place.id);
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          switch (memories) {
+            case ApiFailure(:final error):
+              _error = error.isNotImplemented ? "Memories can't be loaded yet." : error.message;
+            case ApiSuccess(data: final page):
+              _photos = MemoryPhoto.fromMemories(page.items);
+              if (_photos.length >= 2) {
+                _then = _photos.first;
+                _now = _photos.last;
+              }
+          }
+        });
     }
   }
 
+  /// Message when there's nothing to compare yet, or null.
+  String? get _emptyMessage {
+    if (_loading) return null;
+    if (_error != null) return _error;
+    if (_photos.isEmpty) return 'No photos here yet. Add a memory with photos to compare.';
+    if (_photos.length == 1) return 'Only one photo here so far. Add another memory here to compare.';
+    return null;
+  }
+
+  Future<void> _pick(bool isThen) async {
+    if (_photos.length < 2) {
+      showSkyToast(context, _emptyMessage ?? 'Add another memory here to compare.');
+      return;
+    }
+    final photo = await showMemoryPhotoPicker(
+      context,
+      title: isThen ? 'Choose then' : 'Choose now',
+      photos: _photos,
+      selected: isThen ? _then : _now,
+    );
+    if (photo == null || !mounted) return;
+    setState(() {
+      if (isThen) {
+        _then = photo;
+      } else {
+        _now = photo;
+      }
+      // Keep "then" the older one.
+      if (_then != null && _now != null && _then!.date.isAfter(_now!.date)) {
+        final t = _then;
+        _then = _now;
+        _now = t;
+      }
+    });
+    _sky.burst(_sky.at(isThen ? 110 : 280, 360), 30, speed: 4);
+  }
+
   String _gap() {
-    final a = _then?.metadata.takenAt;
-    final b = _now?.metadata.takenAt;
+    final a = _then?.date;
+    final b = _now?.date;
     if (a == null || b == null) return 'years';
     final years = AppDateFormat.yearsAgo(a, b);
     if (years >= 1) return years == 1 ? 'one year' : '${_spell(years)} years';
@@ -120,8 +176,8 @@ class _ThenNowScreenState extends State<ThenNowScreen> {
 
     canvas.save();
     canvas.clipRRect(frame);
-    final nowImg = _now == null ? null : _images.bytes(_now!, _now!.bytes);
-    final thenImg = _then == null ? null : _images.bytes(_then!, _then!.bytes);
+    final nowImg = _images.image(_now?.url);
+    final thenImg = _images.image(_then?.url);
     if (nowImg != null) {
       drawCover(canvas, nowImg, frame.outerRect);
     } else {
@@ -158,11 +214,10 @@ class _ThenNowScreenState extends State<ThenNowScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = SkyTokens.of(context);
-    final thenAt = _then?.metadata.takenAt;
-    final nowAt = _now?.metadata.takenAt;
-    String side(String label, PickedPhoto? p, DateTime? at) =>
-        p == null ? label : (at == null ? '$label · NO DATE' : '$label · ${AppDateFormat.shortMonthYear(at).toUpperCase()}');
+    String side(String label, MemoryPhoto? p) => p == null ? label : '$label · ${AppDateFormat.shortMonthYear(p.date).toUpperCase()}';
     final size = MediaQuery.sizeOf(context);
+    final empty = _emptyMessage;
+    final canPick = _photos.length >= 2;
 
     return SkyPage(
       controller: _sky,
@@ -216,23 +271,28 @@ class _ThenNowScreenState extends State<ThenNowScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(side('THEN', _then, thenAt), style: Sky.label(color: tokens.day ? const Color(0xFFB0702A) : const Color(0xFFFFD9A8)).copyWith(letterSpacing: 12 * .14)),
-                    Text(side('NOW', _now, nowAt), style: Sky.label(color: tokens.accent).copyWith(letterSpacing: 12 * .14)),
+                    Text(side('THEN', _then), style: Sky.label(color: tokens.day ? const Color(0xFFB0702A) : const Color(0xFFFFD9A8)).copyWith(letterSpacing: 12 * .14)),
+                    Text(side('NOW', _now), style: Sky.label(color: tokens.accent).copyWith(letterSpacing: 12 * .14)),
                   ],
                 ),
                 const SizedBox(height: 10),
                 SkyHeading(before: 'Same spot, ', accent: _gap(), after: ' apart.', size: 32),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(child: GhostButton(label: _then == null ? 'Choose then' : 'Change then', expand: true, onPressed: () => _pick(true))),
-                    const SizedBox(width: 8),
-                    Expanded(child: GhostButton(label: _now == null ? 'Choose now' : 'Change now', expand: true, onPressed: () => _pick(false))),
-                  ],
-                ),
+                if (_loading)
+                  const SizedBox(height: 48, child: SkyLoader())
+                else if (empty != null)
+                  Text(empty, style: Sky.body2(size: 14, color: tokens.muted))
+                else
+                  Row(
+                    children: [
+                      Expanded(child: GhostButton(label: 'Change then', expand: true, onPressed: canPick ? () => _pick(true) : null)),
+                      const SizedBox(width: 8),
+                      Expanded(child: GhostButton(label: 'Change now', expand: true, onPressed: canPick ? () => _pick(false) : null)),
+                    ],
+                  ),
                 const SizedBox(height: 10),
                 Text(
-                  "Comparisons aren't saved yet: the server can't store photos or comparisons so far.",
+                  "Comparisons aren't saved yet: the server can't store them so far.",
                   style: Sky.body2(size: 12, color: tokens.muted),
                 ),
               ],

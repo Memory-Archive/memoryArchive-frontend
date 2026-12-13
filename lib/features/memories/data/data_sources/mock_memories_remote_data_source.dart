@@ -57,6 +57,19 @@ class MockMemoriesRemoteDataSource implements MemoriesRemoteDataSource {
       photoCount: 4,
       isFavourite: true,
     ),
+    // A second Blue Hole memory, so Then & Now (DAW-53) has photos years apart.
+    MemoryDto(
+      id: 'mock-memory-5',
+      title: 'Back at the Blue Hole',
+      memoryDate: DateTime(_now.year, _now.month, _now.day).subtract(const Duration(days: 120)),
+      description: 'Same rock, same water. We counted the years on the drive down.',
+      placeId: 'mock-place-1',
+      placeName: 'Blue Hole',
+      placeAddress: 'Dahab, South Sinai',
+      coverUrl: AssetPaths.sampleMemory2,
+      photoUrls: const [AssetPaths.sampleMemory2],
+      photoCount: 1,
+    ),
   ];
 
   @override
