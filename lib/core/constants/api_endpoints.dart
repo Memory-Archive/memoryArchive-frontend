@@ -57,4 +57,13 @@ abstract final class ApiEndpoints {
 
   // Then & Now comparisons. 501.
   static const String mediaComparisons = '/media-comparisons';
+
+  // AI (DAW-88). Paths are the ones in the ticket. Not on the backend yet:
+  // `main` has no chat route, and `/recommendations` (+ `/feedback`) is
+  // mounted but answers 501. The app shows "AI is not available right now"
+  // for 503, 501 and 404 here.
+  static const String aiChat = '/ai/chat'; // POST { message }
+  static const String aiPlaceRecommendations = '/ai/places/recommendations'; // GET
+  static const String aiPlaceRecommendationsFeedback =
+      '/ai/places/recommendations/feedback'; // POST { providerPlaceId, rating }
 }

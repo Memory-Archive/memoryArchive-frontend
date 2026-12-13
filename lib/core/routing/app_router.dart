@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/ai_chat/presentation/cubit/ai_chat_cubit.dart';
+import '../../features/ai_chat/presentation/screens/ai_chat_screen.dart';
 import '../../features/auth/presentation/cubit/forgot_password_cubit.dart';
 import '../../features/auth/presentation/cubit/login_cubit.dart';
 import '../../features/auth/presentation/cubit/register_cubit.dart';
@@ -227,6 +229,15 @@ class AppRouter {
       path: AppRoutes.placeDetails,
       builder: (context, state) =>
           PlaceDetailsScreen(placeId: state.pathParameters['placeId'] ?? ''),
+    ),
+
+    // AI.
+    GoRoute(
+      path: AppRoutes.aiChat,
+      builder: (context, state) => BlocProvider(
+        create: (_) => getIt<AiChatCubit>(),
+        child: const AiChatScreen(),
+      ),
     ),
 
     // Profile and settings.

@@ -41,6 +41,8 @@ already matches them: `api/memories` (list memories) and `api/saved-places`.
 | Settings | Change password, Appearance (light / dark / system), App lock (PIN + **fingerprint / face**), **Privacy** (default visibility for new memories), About, **Log out** | `PATCH /users/me/password` ⏳, `POST /auth/logout` ✅ | partly |
 | App lock | 4-digit PIN on this phone, asked on start and after 30 s in the background; "Forgot PIN?" logs out. With fingerprint / face on, the system prompt opens first and the PIN pad is the fallback | none (secure storage) | |
 | Dark mode | Settings → Appearance; saved on the phone | none | |
+| Semantic chat (DAW-88) | Opened from Home (**✦ Ask**). Question and answer bubbles, memories used as cards that open Memory details, typing dots, 3 example questions, "AI is not available right now" on 503. History kept in memory only | `POST /ai/chat` | ❌ not on the backend yet |
+| Suggested for you (DAW-88) | On the Places tab under the filters: scrolling cards (name, area, reason), **+ Want to visit** saves it and the card leaves, 1–5 stars send feedback, Hide / Show | `GET /ai/places/recommendations`, `POST /saved-places`, `POST /ai/places/recommendations/feedback` | ❌ not on the backend yet (`/recommendations` is 501) |
 
 ## First-time setup
 

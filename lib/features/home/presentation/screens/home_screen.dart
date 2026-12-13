@@ -691,6 +691,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   top: 74,
                   child: GhostButton(label: '← Whole sky', height: 40, onPressed: _flyOut),
                 ),
+              // Semantic chat (DAW-88).
+              if (!orbit)
+                Positioned(
+                  right: 18,
+                  top: 74,
+                  child: GhostButton(
+                    label: '✦ Ask',
+                    height: 40,
+                    tooltip: 'Ask your memories',
+                    color: tokens.accent,
+                    onPressed: () => _open(AppRoutes.aiChat),
+                  ),
+                ),
               if (_toast != null)
                 Positioned(
                   left: 24,

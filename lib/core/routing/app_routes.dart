@@ -38,6 +38,9 @@ abstract final class AppRoutes {
   static const String drafts = '/profile/drafts';
   static const String settings = '/settings';
 
+  /// Semantic chat with your memories (DAW-88), opened from Home.
+  static const String aiChat = '/chat';
+
   /// Set or change the app lock PIN.
   static const String appLock = '/settings/app-lock';
 

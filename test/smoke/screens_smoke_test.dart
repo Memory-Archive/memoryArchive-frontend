@@ -131,6 +131,7 @@ void main() {
       '20_drafts': AppRoutes.drafts,
       '21_settings': AppRoutes.settings,
       '22_app_lock': AppRoutes.appLock,
+      '22b_ai_chat': AppRoutes.aiChat,
     };
     for (final MapEntry(key: name, value: path) in screens.entries) {
       router.go(path);
@@ -174,6 +175,37 @@ void main() {
     await tester.dragFrom(const Offset(300, 300), const Offset(-150, 0));
     await _wait(tester, 1500);
     await _shot(tester, '28_favourites_turned');
+
+    // Semantic chat (DAW-88): open it from Home, ask an example question,
+    // get an answer with its memory card, and open the memory.
+    router.go(AppRoutes.home);
+    await _wait(tester, 1500);
+    await tester.tap(find.text('✦ Ask'));
+    await _wait(tester, 800);
+    expect(router.state.matchedLocation, AppRoutes.aiChat);
+    await tester.tap(find.text('When did I go to Dahab?'));
+    await _wait(tester, 300);
+    await _shot(tester, '31_ai_chat_typing');
+    await _wait(tester, 1500);
+    expect(find.text('Dahab with the cousins'), findsOneWidget);
+    await _shot(tester, '32_ai_chat_answer');
+    await tester.tap(find.text('Dahab with the cousins'));
+    await _wait(tester, 1200);
+    expect(router.state.matchedLocation, AppRoutes.memoryDetailsPath('mock-memory-4'));
+
+    // Suggested for you (DAW-88): rate one, save one; it leaves the list.
+    router.go(AppRoutes.places);
+    await _wait(tester, 1800);
+    await _shot(tester, '33_places_suggested');
+    expect(find.text('Ras Mohammed'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Rate Ras Mohammed 4 of 5'));
+    await _wait(tester, 600);
+    await tester.tap(find.bySemanticsLabel('Save Ras Mohammed to Want to visit'));
+    await _wait(tester, 1500);
+    // The card left the strip, and the place is now on the carousel.
+    expect(find.bySemanticsLabel('Save Ras Mohammed to Want to visit'), findsNothing);
+    expect(find.text('Ras Mohammed'), findsOneWidget);
+    await _shot(tester, '34_places_suggestion_saved');
 
     // App lock: choose 1234 twice, then the lock screen.
     router.go(AppRoutes.appLock);

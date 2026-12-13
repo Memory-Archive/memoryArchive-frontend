@@ -14,6 +14,8 @@ import '../../../../core/sky/sky_scene.dart';
 import '../../../../core/sky/sky_theme.dart';
 import '../../../../core/sky/sky_widgets.dart';
 import '../../../../core/widgets/app_bottom_nav.dart';
+import '../../../ai_recommendations/presentation/cubit/suggestions_cubit.dart';
+import '../../../ai_recommendations/presentation/widgets/suggested_for_you_section.dart';
 import '../../domain/entities/place.dart';
 import '../../domain/repositories/places_repository.dart';
 import '../cubit/places_cubit.dart';
@@ -22,13 +24,17 @@ import '../cubit/places_cubit.dart';
 /// sideways to move between them; tap the one in front to enter it. Places
 /// on the wish list are dim seed stars in a dashed ring. Search jumps to
 /// the first match; All / Visited / Want to go filter the carousel.
+/// "Suggested for you" (DAW-88) sits under the filters.
 class PlacesScreen extends StatelessWidget {
   const PlacesScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => PlacesCubit(getIt<PlacesRepository>())..load(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => PlacesCubit(getIt<PlacesRepository>())..load()),
+        BlocProvider(create: (_) => getIt<SuggestionsCubit>()..load()),
+      ],
       child: const _PlacesView(),
     );
   }
@@ -313,6 +319,8 @@ class _PlacesViewState extends State<_PlacesView> {
                           ),
                       ],
                     ),
+                    const SizedBox(height: 14),
+                    SuggestedForYouSection(onSaved: cubit.load),
                   ],
                 ),
               ),

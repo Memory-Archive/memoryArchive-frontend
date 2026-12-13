@@ -3,6 +3,16 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/ai_chat/data/data_sources/ai_chat_remote_data_source.dart';
+import '../../features/ai_chat/data/data_sources/mock_ai_chat_remote_data_source.dart';
+import '../../features/ai_chat/data/repositories/ai_chat_repository_impl.dart';
+import '../../features/ai_chat/domain/repositories/ai_chat_repository.dart';
+import '../../features/ai_chat/presentation/cubit/ai_chat_cubit.dart';
+import '../../features/ai_recommendations/data/data_sources/ai_recommendations_remote_data_source.dart';
+import '../../features/ai_recommendations/data/data_sources/mock_ai_recommendations_remote_data_source.dart';
+import '../../features/ai_recommendations/data/repositories/ai_recommendations_repository_impl.dart';
+import '../../features/ai_recommendations/domain/repositories/ai_recommendations_repository.dart';
+import '../../features/ai_recommendations/presentation/cubit/suggestions_cubit.dart';
 import '../../features/auth/data/data_sources/auth_remote_data_source.dart';
 import '../../features/auth/data/data_sources/mock_auth_remote_data_source.dart';
 import '../../features/auth/data/models/user_dto.dart';
@@ -65,6 +75,7 @@ Future<void> configureDependencies() async {
   _registerPlaces();
   _registerProfile();
   _registerSessions();
+  _registerAi();
   _registerScreens();
 
   getIt.registerSingleton<AppRouter>(AppRouter(getIt<SessionManager>(), getIt<AppLockService>()));
@@ -127,6 +138,29 @@ void _registerSessions() {
     ..registerLazySingleton<SessionsRepository>(
       () => SessionsRepositoryImpl(getIt<SessionsRemoteDataSource>(), getIt<TokenStorage>()),
     );
+}
+
+/// DAW-88. The AI routes aren't on the backend yet, so the real data
+/// sources answer "AI is not available right now"; the mocks are used only
+/// with `USE_MOCK=true`, like every other feature.
+void _registerAi() {
+  getIt
+    ..registerLazySingleton<AiChatRemoteDataSource>(
+      () => Env.useMock
+          ? MockAiChatRemoteDataSource(getIt<MemoriesRemoteDataSource>())
+          : AiChatRemoteDataSourceImpl(getIt<Dio>()),
+    )
+    ..registerLazySingleton<AiChatRepository>(() => AiChatRepositoryImpl(getIt<AiChatRemoteDataSource>()))
+    ..registerFactory<AiChatCubit>(() => AiChatCubit(getIt<AiChatRepository>()))
+    ..registerLazySingleton<AiRecommendationsRemoteDataSource>(
+      () => Env.useMock
+          ? MockAiRecommendationsRemoteDataSource(getIt<PlacesRemoteDataSource>())
+          : AiRecommendationsRemoteDataSourceImpl(getIt<Dio>()),
+    )
+    ..registerLazySingleton<AiRecommendationsRepository>(
+      () => AiRecommendationsRepositoryImpl(getIt<AiRecommendationsRemoteDataSource>(), getIt<PlacesRepository>()),
+    )
+    ..registerFactory<SuggestionsCubit>(() => SuggestionsCubit(getIt<AiRecommendationsRepository>()));
 }
 
 void _registerScreens() {
