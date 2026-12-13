@@ -5,6 +5,10 @@ import '../../../../core/sky/sky_page.dart';
 import '../../../../core/sky/sky_scene.dart';
 import '../../../../core/sky/sky_widgets.dart';
 
+/// The widest the password reset forms grow on a big window. Phones in
+/// the 390 px design frame are narrower, so they keep the full width.
+const double authFormMaxWidth = 440;
+
 /// The frame the auth screens share: the sky, its canvas above, a round back
 /// button when there's somewhere to go back to, and the form scrolled in
 /// below the drawing so the keyboard never hides a field.
@@ -17,6 +21,7 @@ class AuthLayout extends StatelessWidget {
     required this.children,
     this.backSymbol = '←',
     this.onBack,
+    this.maxWidth,
   });
 
   final SkyController controller;
@@ -27,6 +32,10 @@ class AuthLayout extends StatelessWidget {
   final List<Widget> children;
   final String backSymbol;
   final VoidCallback? onBack;
+
+  /// Caps the form's width on wide windows (web, tablets) so fields and
+  /// lines stay readable. Null keeps the full width.
+  final double? maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +53,15 @@ class AuthLayout extends StatelessWidget {
               SingleChildScrollView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.fromLTRB(24, start.toDouble(), 24, 32),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                child: maxWidth == null
+                    ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)
+                    : Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: maxWidth!),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                        ),
+                      ),
               ),
               if (canBack)
                 Positioned(
