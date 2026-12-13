@@ -1,228 +1,242 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/routing/app_routes.dart';
-import '../../../../core/themes/app_palette.dart';
-import '../../../../core/themes/app_spacing.dart';
-import '../../../../core/themes/app_text_styles.dart';
+import '../../../../core/sky/sky_scene.dart';
+import '../../../../core/sky/sky_theme.dart';
+import '../../../../core/sky/sky_widgets.dart';
 import '../../../../core/validation/validators.dart';
-import '../../../../core/widgets/accent_title.dart';
-import '../../../../core/widgets/app_button.dart';
-import '../../../../core/widgets/app_text_field.dart';
-import '../../../../core/widgets/circle_icon_button.dart';
-import '../../../../core/widgets/state_views.dart';
 import '../cubit/forgot_password_cubit.dart';
-import '../widgets/auth_result_panel.dart';
+import '../widgets/auth_layout.dart';
 
-/// Forgot password. Calls `POST /auth/forgot-password`, then shows "Check
-/// your inbox". That state looks the same for every email, so the screen
-/// never tells whether an email has an account. A backend without password
-/// reset answers 501, and the screen says it isn't available yet.
+/// Forgot password: "Lost your way?" Calls `POST /auth/forgot-password`.
+/// When the link goes out, a comet flies into the envelope constellation.
+/// The confirmation is the same for every email, so the screen never tells
+/// whether an email has an account. A backend without password reset
+/// answers 501, and the screen says reset isn't available yet instead of
+/// showing an error.
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
-  /// Wait before "Send again" works. The backend allows 5 requests per 15
-  /// minutes from one network.
+  /// Wait before another link can be requested. The backend allows 5
+  /// requests per 15 minutes from one network.
   static const Duration resendCooldown = Duration(seconds: 60);
 
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
+class _Comet {
+  double t = 0;
+}
+
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
+  final _sky = SkyController();
+  final List<_Comet> _comets = [];
+  double _hit = 0;
+  int _shake = 0;
+  String _sentTo = '';
+
+  /// Seconds until "Send another comet" works again.
+  int _cooldownLeft = 0;
+  Timer? _cooldown;
+
+  static const double _envX = 300, _envY = 150;
 
   @override
   void dispose() {
+    _cooldown?.cancel();
     _email.dispose();
+    _sky.dispose();
     super.dispose();
   }
 
   void _submit() {
     FocusScope.of(context).unfocus();
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      setState(() => _shake++);
+      return;
+    }
+    _sentTo = _email.text.trim();
     context.read<ForgotPasswordCubit>().submit(_email.text);
   }
 
   void _back() => context.canPop() ? context.pop() : context.go(AppRoutes.login);
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: BlocBuilder<ForgotPasswordCubit, ForgotPasswordState>(
-          builder: (context, state) {
-            final showForm = !state.hasSent && state.status != ForgotPasswordStatus.unavailable;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: CircleIconButton(
-                            icon: Icons.arrow_back_ios_new,
-                            tooltip: 'Back to log in',
-                            background: context.palette.card,
-                            foreground: context.palette.ink,
-                            onPressed: _back,
-                          ),
-                        ),
-                        AppGap.h32,
-                        if (state.status == ForgotPasswordStatus.unavailable)
-                          AuthResultPanel(
-                            icon: Icons.schedule_outlined,
-                            title: 'Not available yet',
-                            message:
-                                "Password reset isn't switched on for this server yet. If you remember your password, go back and log in.",
-                            actions: [AppButton(label: 'Back to log in', onPressed: _back)],
-                          )
-                        else if (state.hasSent)
-                          _buildSent(context, state)
-                        else
-                          _buildForm(context, state),
-                      ],
-                    ),
-                  ),
-                ),
-                if (showForm)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                    child: AppButton(
-                      label: 'Send reset link',
-                      isLoading: state.isSubmitting,
-                      onPressed: _submit,
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildForm(BuildContext context, ForgotPasswordState state) {
-    final palette = context.palette;
-    return Form(
-      key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const AuthIconTile(icon: Icons.lock_outline),
-          AppGap.h24,
-          AccentTitle(
-            before: 'Locked out of your ',
-            accent: 'memories',
-            after: '?',
-            size: 32,
-            color: palette.ink,
-          ),
-          AppGap.h10,
-          Text(
-            "Enter the email you signed up with. We'll send a one-time link that works for 30 minutes.",
-            style: AppTextStyles.body(color: palette.muted, height: 1.45),
-          ),
-          AppGap.h24,
-          AppTextField(
-            label: 'Email',
-            controller: _email,
-            hint: 'you@example.com',
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.email],
-            validator: Validators.compose([
-              Validators.required('Enter your email'),
-              Validators.email(),
-            ]),
-            serverError: state.fieldError('email'),
-            onChanged: (_) => context.read<ForgotPasswordCubit>().clearError(),
-            onSubmitted: (_) => _submit(),
-          ),
-          if (state.bannerMessage != null) ...[
-            AppGap.h16,
-            FormErrorBanner(message: state.bannerMessage!),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSent(BuildContext context, ForgotPasswordState state) {
-    final cubit = context.read<ForgotPasswordCubit>();
-    return AuthResultPanel(
-      icon: Icons.mark_email_read_outlined,
-      title: 'Check your inbox',
-      message: 'If an account exists for that email, we sent it a reset link. '
-          'The link works once, for 30 minutes. Check your spam folder too.',
-      banner: state.status == ForgotPasswordStatus.failure && state.error != null
-          ? FormErrorBanner(message: state.error!.message)
-          : null,
-      actions: [
-        AppButton(label: 'Back to log in', onPressed: _back),
-        // A new key on every send restarts the countdown.
-        _SendAgainButton(
-          key: ValueKey(state.sentCount),
-          isLoading: state.isSubmitting,
-          onPressed: cubit.resend,
-        ),
-        AppButton(
-          label: 'I have a reset link',
-          variant: AppButtonVariant.text,
-          onPressed: () => context.push(AppRoutes.resetPassword),
-        ),
-      ],
-    );
-  }
-}
-
-/// "Send again", disabled for [ForgotPasswordScreen.resendCooldown] after
-/// each send.
-class _SendAgainButton extends StatefulWidget {
-  const _SendAgainButton({super.key, required this.isLoading, required this.onPressed});
-
-  final bool isLoading;
-  final VoidCallback onPressed;
-
-  @override
-  State<_SendAgainButton> createState() => _SendAgainButtonState();
-}
-
-class _SendAgainButtonState extends State<_SendAgainButton> {
-  late int _secondsLeft = ForgotPasswordScreen.resendCooldown.inSeconds;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      setState(() => _secondsLeft--);
-      if (_secondsLeft <= 0) timer.cancel();
+  void _startCooldown() {
+    _cooldown?.cancel();
+    setState(() => _cooldownLeft = ForgotPasswordScreen.resendCooldown.inSeconds);
+    _cooldown = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() => _cooldownLeft--);
+      if (_cooldownLeft <= 0) timer.cancel();
     });
   }
 
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
+  static double _ease(double k) => k < .5 ? 4 * k * k * k : 1 - math.pow(-2 * k + 2, 3).toDouble() / 2;
+
+  void _paint(Canvas canvas, Size size, SkyController sky) {
+    final dt = sky.dt;
+    final day = sky.day > .5;
+    const corners = [[-34.0, -22.0], [34.0, -22.0], [34.0, 22.0], [-34.0, 22.0]];
+    final path = Path();
+    for (var i = 0; i < corners.length; i++) {
+      final p = sky.at(_envX + corners[i][0], _envY + corners[i][1]);
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    path.close();
+    final flapL = sky.at(_envX - 34, _envY - 22), flapM = sky.at(_envX, _envY + 4), flapR = sky.at(_envX + 34, _envY - 22);
+    path
+      ..moveTo(flapL.dx, flapL.dy)
+      ..lineTo(flapM.dx, flapM.dy)
+      ..lineTo(flapR.dx, flapR.dy);
+    canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.3
+          ..color = (day ? Sky.dayStar : Sky.soft).withValues(alpha: (.35 + _hit * .6).clamp(0.0, 1.0)));
+    for (final c in [...corners, [0.0, 4.0]]) {
+      final p = sky.at(_envX + c[0], _envY + c[1]);
+      drawStar(canvas, p.dx, p.dy, 1.6 + _hit * 2, .6 + _hit * .4, day: sky.day);
+    }
+    _hit *= math.pow(.97, dt).toDouble();
+    for (var i = _comets.length - 1; i >= 0; i--) {
+      final c = _comets[i];
+      c.t += .012 * dt;
+      final k = _ease(math.min(1, c.t));
+      final u = 1 - k;
+      const x0 = Sky.designWidth / 2, y0 = 560.0, cx1 = 40.0, cy1 = 260.0;
+      final p = sky.at(u * u * x0 + 2 * u * k * cx1 + k * k * _envX, u * u * y0 + 2 * u * k * cy1 + k * k * _envY);
+      for (var j = 0; j < 3; j++) {
+        sky.particles.add(SkyParticle(p.dx, p.dy, (sky.rnd() - .5) * 1.2, (sky.rnd() - .5) * 1.2)..life = .8);
+      }
+      drawStar(canvas, p.dx, p.dy, 4.5, 1, day: sky.day);
+      if (c.t >= 1) {
+        _comets.removeAt(i);
+        _sky.burst(sky.at(_envX, _envY), 50, speed: 5);
+        _hit = 1;
+        HapticFeedback.lightImpact();
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final waiting = _secondsLeft > 0;
-    return AppButton(
-      label: waiting ? 'Send again in $_secondsLeft s' : 'Send again',
-      variant: AppButtonVariant.text,
-      isLoading: widget.isLoading,
-      onPressed: waiting ? null : widget.onPressed,
+    final tokens = SkyTokens.of(context);
+    return BlocConsumer<ForgotPasswordCubit, ForgotPasswordState>(
+      listenWhen: (a, b) => a.status != b.status,
+      listener: (context, state) {
+        if (state.status == ForgotPasswordStatus.sent) {
+          HapticFeedback.selectionClick();
+          _comets.add(_Comet());
+          _startCooldown();
+        }
+        if (state.status == ForgotPasswordStatus.failure) setState(() => _shake++);
+      },
+      builder: (context, state) {
+        // Stays true while sending again, or when sending again fails.
+        final sent = state.hasSent;
+        final unavailable = state.status == ForgotPasswordStatus.unavailable;
+        final coolingDown = sent && _cooldownLeft > 0;
+        return AuthLayout(
+          controller: _sky,
+          layers: [_paint],
+          top: 300,
+          onBack: _back,
+          children: [
+            const SkyHeading(before: 'Lost your\n', accent: 'way?', size: 44),
+            const SizedBox(height: 10),
+            Text(
+              'We will send a comet to your inbox with a link to set a new password. '
+              'The link works once, for 30 minutes.',
+              style: Sky.body2(size: 15, color: tokens.muted, height: 1.5),
+            ),
+            const SizedBox(height: 28),
+            Shake(
+              trigger: _shake,
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SkyField(
+                      label: 'Email',
+                      controller: _email,
+                      hint: 'you@example.com',
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.email],
+                      validator: Validators.compose([
+                        Validators.required('Enter your email'),
+                        Validators.email(),
+                      ]),
+                      serverError: state.fieldError('email'),
+                      onChanged: (_) => context.read<ForgotPasswordCubit>().clearError(),
+                      onSubmitted: (_) => _submit(),
+                    ),
+                    const SizedBox(height: 14),
+                    if (state.bannerMessage != null) ...[
+                      SkyErrorNote(state.bannerMessage!),
+                      const SizedBox(height: 12),
+                    ],
+                    SkyButton(
+                      label: !sent
+                          ? 'Send reset link'
+                          : coolingDown
+                              ? 'Send another comet in $_cooldownLeft s'
+                              : 'Send another comet',
+                      loading: state.isSubmitting,
+                      onPressed: unavailable || coolingDown ? null : _submit,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (sent || unavailable) ...[
+              const SizedBox(height: 24),
+              Rise(
+                delay: Duration(milliseconds: sent ? 1000 : 0),
+                child: GlassCard(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        sent ? 'Comet delivered ✦' : 'Not available yet',
+                        style: Sky.body2(size: 16, weight: FontWeight.w700, color: tokens.fg),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        sent
+                            ? 'If an account uses $_sentTo, a reset link is waiting there. '
+                                'It works once, for 30 minutes.'
+                            : 'Password reset is coming in the next version. If you remember your password, go back and log in.',
+                        style: Sky.body2(size: 14, color: tokens.muted, height: 1.45),
+                      ),
+                      const SizedBox(height: 12),
+                      SkyLink(label: 'Back to log in', weight: FontWeight.w700, onTap: _back),
+                      if (sent) ...[
+                        const SizedBox(height: 10),
+                        SkyLink(
+                          label: 'I have a reset link',
+                          onTap: () => context.push(AppRoutes.resetPassword),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

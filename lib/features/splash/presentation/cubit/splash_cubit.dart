@@ -12,8 +12,8 @@ class SplashCubit extends Cubit<bool> {
 
   final AuthRepository _authRepository;
 
-  /// The splash stays at least this long, so it doesn't just flash.
-  static const Duration minimumDisplay = Duration(milliseconds: 900);
+  /// The splash stays at least this long, so the stars can form the word.
+  static const Duration minimumDisplay = Duration(milliseconds: 1800);
 
   Future<void> start() async {
     // Wait first: restoreSession() updates the session as soon as it's done,

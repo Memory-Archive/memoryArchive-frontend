@@ -34,11 +34,15 @@ class HomeCubit extends Cubit<HomeState> {
 
   final MemoriesRepository _memories;
 
+  /// The home sky draws every memory as a star, grouped by place, so it
+  /// loads the newest 100 (the backend's page limit) instead of 3.
+  static const int skyLimit = 100;
+
   Future<void> load({bool showLoader = true}) async {
     if (showLoader) emit(const HomeLoading());
 
     final results = await Future.wait([
-      _memories.getRecent(limit: 3),
+      _memories.getRecent(limit: skyLimit),
       _memories.getOnThisDay(),
     ]);
     if (isClosed) return;

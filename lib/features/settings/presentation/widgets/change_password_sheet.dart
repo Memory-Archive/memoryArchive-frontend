@@ -3,13 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/networking/api_error.dart';
 import '../../../../core/networking/api_result.dart';
-import '../../../../core/themes/app_palette.dart';
-import '../../../../core/themes/app_spacing.dart';
-import '../../../../core/themes/app_text_styles.dart';
+import '../../../../core/sky/sky_theme.dart';
+import '../../../../core/sky/sky_widgets.dart';
 import '../../../../core/validation/validators.dart';
-import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_text_field.dart';
-import '../../../../core/widgets/state_views.dart';
 import '../../../profile/domain/repositories/profile_repository.dart';
 
 /// Change password (`PATCH /users/me/password`, 501 on the backend for now).
@@ -55,12 +52,8 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
     if (!mounted) return;
     switch (result) {
       case ApiSuccess():
-        // Read the messenger before the sheet closes (its context goes away).
-        final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop();
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Password changed. Your other devices were logged out.')),
-        );
+        showSkyToast(context, 'Password changed. Your other devices were logged out.');
       case ApiFailure(:final error):
         setState(() {
           _saving = false;
@@ -71,7 +64,7 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
+    final tokens = SkyTokens.of(context);
     final eye = PasswordVisibilityButton(
       obscured: _obscured,
       plural: true,
@@ -85,9 +78,9 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Change password', style: AppTextStyles.display(size: 22, color: palette.ink)),
-            AppGap.h16,
-            AppTextField(
+            Text('Change password', style: Sky.heading(size: 26, color: tokens.fg)),
+            const SizedBox(height: 16),
+            SkyField(
               label: 'Current password',
               controller: _current,
               obscureText: _obscured,
@@ -96,8 +89,8 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
               validator: Validators.required('Enter your current password'),
               serverError: _error?.messageFor('currentPassword'),
             ),
-            AppGap.h16,
-            AppTextField(
+            const SizedBox(height: 16),
+            SkyField(
               label: 'New password',
               controller: _new,
               obscureText: _obscured,
@@ -111,13 +104,11 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
               serverError: _error?.messageFor('newPassword'),
             ),
             if (_error != null && _error!.fieldErrors.isEmpty) ...[
-              AppGap.h16,
-              _error!.isNotImplemented
-                  ? const ComingSoonNote(message: "Changing your password isn't on the server yet.")
-                  : FormErrorBanner(message: _error!.message),
+              const SizedBox(height: 16),
+              SkyErrorNote(_error!.isNotImplemented ? "Changing your password isn't on the server yet." : _error!.message),
             ],
-            AppGap.h20,
-            AppButton(label: 'Change password', isLoading: _saving, onPressed: _submit),
+            const SizedBox(height: 20),
+            SkyButton(label: 'Change password', loading: _saving, onPressed: _submit),
           ],
         ),
       ),

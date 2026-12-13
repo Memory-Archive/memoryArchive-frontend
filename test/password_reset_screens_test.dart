@@ -46,6 +46,14 @@ Widget _app(FakeAuthRepository repository, {required String initialLocation}) {
   return MaterialApp.router(routerConfig: router);
 }
 
+/// The Sky background animates forever, so `pumpAndSettle` never returns.
+/// Pump for a fixed time instead (long enough for the cards' rise-in).
+Future<void> _settle(WidgetTester tester, [int ms = 1500]) async {
+  for (var t = 0; t < ms; t += 50) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   // Tests have no internet: use the platform font instead of downloading.
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
@@ -59,13 +67,13 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_app(repository, initialLocation: location));
-    await tester.pumpAndSettle();
+    await _settle(tester);
   }
 
   testWidgets('"Forgot password?" on log in opens Forgot password', (tester) async {
     await pumpApp(tester, AppRoutes.login);
     await tester.tap(find.text('Forgot password?'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('Send reset link'), findsOneWidget);
   });
 
@@ -82,37 +90,38 @@ void main() {
     expect(repository.forgotEmails, isEmpty);
   });
 
+  // The confirmation repeats the typed email (so the user can spot a typo),
+  // but is otherwise word for word the same, account or not.
   for (final email in ['registered@example.com', 'nobody@example.com']) {
-    testWidgets('"Check your inbox" looks the same for $email', (tester) async {
+    testWidgets('the confirmation is the same for $email', (tester) async {
       await pumpApp(tester, AppRoutes.forgotPassword);
       await tester.enterText(find.byType(TextFormField), email);
       await tester.tap(find.text('Send reset link'));
-      await tester.pump();
-      await tester.pump();
+      await _settle(tester);
 
-      expect(find.text('Check your inbox'), findsOneWidget);
+      expect(find.text('Comet delivered ✦'), findsOneWidget);
       expect(
-        find.textContaining('If an account exists for that email, we sent it a reset link.'),
+        find.text('If an account uses $email, a reset link is waiting there. It works once, for 30 minutes.'),
         findsOneWidget,
       );
       expect(find.text('Back to log in'), findsOneWidget);
-      expect(find.text('Send again in 60 s'), findsOneWidget);
-      expect(find.textContaining(email), findsNothing);
+      expect(find.text('I have a reset link'), findsOneWidget);
+      expect(find.textContaining('Send another comet in'), findsOneWidget);
     });
   }
 
-  testWidgets('"Send again" works after the cooldown', (tester) async {
+  testWidgets('"Send another comet" works after the cooldown', (tester) async {
     await pumpApp(tester, AppRoutes.forgotPassword);
     await tester.enterText(find.byType(TextFormField), 'sara@example.com');
     await tester.tap(find.text('Send reset link'));
     await tester.pump();
     await tester.pump(ForgotPasswordScreen.resendCooldown);
+    await _settle(tester, 200);
 
-    await tester.tap(find.text('Send again'));
-    await tester.pump();
-    await tester.pump();
+    await tester.tap(find.text('Send another comet'));
+    await _settle(tester, 200);
     expect(repository.forgotEmails, ['sara@example.com', 'sara@example.com']);
-    expect(find.text('Send again in 60 s'), findsOneWidget);
+    expect(find.textContaining('Send another comet in'), findsOneWidget);
   });
 
   testWidgets('Reset password shows a mismatch under Confirm password', (tester) async {
@@ -132,14 +141,16 @@ void main() {
 
   testWidgets('Reset password without a token asks for the link', (tester) async {
     await pumpApp(tester, AppRoutes.resetPassword);
-    expect(find.text('Reset link or code'), findsOneWidget);
+    expect(find.text('RESET LINK OR CODE'), findsOneWidget, reason: 'Sky labels are upper case');
     expect(find.byType(TextFormField), findsNWidgets(3));
 
     await tester.enterText(find.byType(TextFormField).at(0), 'http://localhost:3000/#/reset-password?token=xyz');
     await tester.enterText(find.byType(TextFormField).at(1), 'new password 1');
     await tester.enterText(find.byType(TextFormField).at(2), 'new password 1');
+    await tester.ensureVisible(find.text('Save new password'));
+    await _settle(tester, 200);
     await tester.tap(find.text('Save new password'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(repository.resetCalls.single.token, 'xyz');
   });
 
@@ -153,13 +164,13 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(0), 'new password 1');
     await tester.enterText(find.byType(TextFormField).at(1), 'new password 1');
     await tester.tap(find.text('Save new password'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     expect(find.text("This link doesn't work"), findsOneWidget);
     expect(find.textContaining('30 minutes'), findsOneWidget);
 
     await tester.tap(find.text('Request a new link'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('Send reset link'), findsOneWidget);
   });
 
@@ -168,7 +179,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(0), 'new password 1');
     await tester.enterText(find.byType(TextFormField).at(1), 'new password 1');
     await tester.tap(find.text('Save new password'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     expect(find.text('Password changed. Log in with your new password.'), findsOneWidget);
     expect(find.text('Forgot password?'), findsOneWidget);

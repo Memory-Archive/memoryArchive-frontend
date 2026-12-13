@@ -6,10 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/networking/api_result.dart';
 import '../../../../core/routing/app_routes.dart';
-import '../../../../core/themes/app_palette.dart';
-import '../../../../core/themes/app_spacing.dart';
-import '../../../../core/themes/app_text_styles.dart';
-import '../../../../core/widgets/state_views.dart';
+import '../../../../core/sky/sky_theme.dart';
+import '../../../../core/sky/sky_widgets.dart';
 import '../../domain/entities/place.dart';
 import '../../domain/repositories/places_repository.dart';
 
@@ -101,62 +99,56 @@ class _PlacePickerState extends State<_PlacePicker> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
+    final tokens = SkyTokens.of(context);
     final list = _results ?? _saved;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Choose a place', style: AppTextStyles.display(size: 22, color: palette.ink)),
-          AppGap.h12,
-          TextField(
+          Text('Choose a place', style: Sky.heading(size: 26, color: tokens.fg)),
+          const SizedBox(height: 12),
+          SkyField(
+            label: 'Search',
             controller: _search,
+            hint: 'Search places',
             onChanged: _onSearch,
             textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(
-              hintText: 'Search places',
-              prefixIcon: Icon(Icons.search),
-            ),
+            autovalidate: false,
           ),
-          AppGap.h12,
-          Text(
-            _results == null ? 'YOUR PLACES' : 'RESULTS',
-            style: AppTextStyles.eyebrow(color: palette.muted),
-          ),
-          AppGap.h8,
+          const SizedBox(height: 12),
+          SkyLabel(_results == null ? 'YOUR PLACES' : 'RESULTS'),
+          const SizedBox(height: 8),
           Expanded(
             child: _loading
-                ? const AppLoader()
+                ? const SkyLoader()
                 : list.isEmpty
                     ? Center(
                         child: Text(
                           _error ?? (_results == null ? 'Search for a place, or add a new one.' : 'No places found.'),
                           textAlign: TextAlign.center,
-                          style: AppTextStyles.body(color: palette.muted),
+                          style: Sky.body2(size: 15, color: tokens.muted),
                         ),
                       )
                     : ListView.separated(
                         itemCount: list.length,
-                        separatorBuilder: (_, _) => Divider(color: palette.line),
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (context, index) {
                           final place = list[index];
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(Icons.location_on_outlined, color: palette.accent),
-                            title: Text(place.name, style: AppTextStyles.body(weight: FontWeight.w700, color: palette.ink)),
-                            subtitle: place.address == null
-                                ? null
-                                : Text(place.address!, style: AppTextStyles.body(size: 13, color: palette.muted)),
+                          return GlassRow(
+                            leading: '✦',
+                            title: place.name,
+                            subtitle: place.address,
                             onTap: () => Navigator.of(context).pop(place),
                           );
                         },
                       ),
           ),
-          TextButton.icon(
+          const SizedBox(height: 10),
+          GhostButton(
+            label: '+ Add a new place',
+            expand: true,
             onPressed: () => Navigator.of(context).pop(_addNewPlace),
-            icon: const Icon(Icons.add_location_alt_outlined),
-            label: const Text('Add a new place'),
           ),
         ],
       ),

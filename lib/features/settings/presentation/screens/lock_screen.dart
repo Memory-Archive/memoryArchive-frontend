@@ -3,17 +3,15 @@ import 'package:flutter/material.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/security/app_lock_service.dart';
 import '../../../../core/session/session_manager.dart';
-import '../../../../core/themes/app_colors.dart';
-import '../../../../core/themes/app_palette.dart';
-import '../../../../core/themes/app_spacing.dart';
-import '../../../../core/themes/app_text_styles.dart';
-import '../../../../core/widgets/accent_title.dart';
+import '../../../../core/sky/sky_page.dart';
+import '../../../../core/sky/sky_scene.dart';
+import '../../../../core/sky/sky_widgets.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../widgets/pin_pad.dart';
 
-/// Shown by the router while the app is locked: "Welcome back, Sara" and the
-/// PIN pad. A correct PIN unlocks and the router returns to where the user
-/// was going. "Forgot PIN?" logs out and turns the lock off.
+/// Shown by the router while the app is locked: "Light your 4 stars". A
+/// correct PIN unlocks and the router returns to where the user was going.
+/// "Forgot PIN?" logs out and turns the lock off.
 class LockScreen extends StatefulWidget {
   const LockScreen({super.key});
 
@@ -22,17 +20,37 @@ class LockScreen extends StatefulWidget {
 }
 
 class _LockScreenState extends State<LockScreen> {
+  final _sky = SkyController();
+  final _stars = PinStars(length: AppLockService.pinLength);
   String? _error;
   int _attempts = 0;
+  int _shake = 0;
+  bool _checking = false;
 
-  Future<void> _onPin(String pin) async {
-    final ok = await getIt<AppLockService>().verify(pin);
+  @override
+  void dispose() {
+    _sky.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onKey(String d) async {
+    if (_checking) return;
+    final pin = _stars.press(d, _sky);
+    if (_error != null && d != '⌫') setState(() => _error = null);
+    if (pin == null) return;
+    _checking = true;
+    final lock = getIt<AppLockService>();
+    // Light the stars first; verify() unlocks and the router moves on.
+    _stars.success(_sky);
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final ok = await lock.verify(pin);
+    _checking = false;
     if (ok || !mounted) return;
+    _stars.fail();
     setState(() {
       _attempts++;
-      _error = _attempts >= 3
-          ? 'Wrong PIN. Forgot it? Log in with your password below.'
-          : 'Wrong PIN. Try again.';
+      _shake++;
+      _error = _attempts >= 3 ? 'Not quite. Forgot it? Log in with your password below.' : 'Not quite. Try again.';
     });
   }
 
@@ -43,36 +61,21 @@ class _LockScreenState extends State<LockScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     final user = getIt<SessionManager>().user;
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-          child: Column(
-            children: [
-              const Spacer(),
-              Container(
-                width: 64,
-                height: 64,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle),
-                child: Text(user?.initial ?? '?', style: AppTextStyles.display(size: 28, color: AppColors.card)),
-              ),
-              AppGap.h12,
-              AccentTitle(before: 'Welcome back, ', accent: user?.firstName ?? 'friend', size: 26, color: palette.ink),
-              AppGap.h6,
-              Text('Enter your PIN', style: AppTextStyles.body(size: 14, color: palette.muted)),
-              AppGap.h24,
-              PinPad(onCompleted: _onPin, error: _error),
-              const Spacer(),
-              TextButton(
-                onPressed: _forgot,
-                child: const Text('Forgot PIN? Log in with your password'),
-              ),
-            ],
-          ),
-        ),
+    final name = user?.firstName;
+    return SkyPage(
+      controller: _sky,
+      layers: [_stars.paint],
+      child: PinLockLayout(
+        kicker: 'DAWENHA IS LOCKED',
+        headingBefore: 'Light your ',
+        headingAccent: '${AppLockService.pinLength} stars',
+        message: _error ?? (name == null ? 'Enter your PIN' : 'Welcome back, $name. Enter your PIN'),
+        error: _error != null,
+        shake: _shake,
+        onKey: _onKey,
+        keypadEnabled: !_checking,
+        footer: SkyLink(label: 'Forgot PIN? Log in with your password', onTap: _forgot, size: 14),
       ),
     );
   }
