@@ -75,4 +75,16 @@ class MemoriesRepositoryImpl implements MemoriesRepository {
     if (photos.isEmpty) return const ApiSuccess(0);
     return safeApiCall(() => _remote.uploadPhotos(memoryId, photos, firstIsCover: firstIsCover));
   }
+
+  @override
+  Future<ApiResult<bool>> deletePhoto(String mediaId) => safeApiCall(() async {
+        await _remote.deletePhoto(mediaId);
+        return true;
+      });
+
+  @override
+  Future<ApiResult<bool>> setCoverPhoto(String mediaId) => safeApiCall(() async {
+        await _remote.setCoverPhoto(mediaId);
+        return true;
+      });
 }

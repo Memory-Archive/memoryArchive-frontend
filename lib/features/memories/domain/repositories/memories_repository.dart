@@ -38,4 +38,10 @@ abstract interface class MemoriesRepository {
   /// Uploads photos to a saved memory (`POST /memories/:id/media`). With
   /// [firstIsCover] the first photo becomes the cover. Returns how many were saved.
   Future<ApiResult<int>> uploadPhotos(String memoryId, List<PickedPhoto> photos, {bool firstIsCover = false});
+
+  /// Removes one saved photo (`DELETE /media/:mediaId`).
+  Future<ApiResult<bool>> deletePhoto(String mediaId);
+
+  /// Makes a saved photo the memory's cover (`PUT /media/:mediaId/cover`).
+  Future<ApiResult<bool>> setCoverPhoto(String mediaId);
 }

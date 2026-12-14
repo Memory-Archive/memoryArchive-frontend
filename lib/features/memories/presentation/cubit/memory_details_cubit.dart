@@ -79,7 +79,9 @@ class MemoryDetailsCubit extends Cubit<MemoryDetailsState> {
     final result = await _memories.delete(current.memory.id);
     if (isClosed) return;
     switch (result) {
+      // 404: it is already gone (deleted on another screen or device).
       case ApiSuccess():
+      case ApiFailure(error: ApiError(type: ApiErrorType.notFound)):
         emit(const MemoryDetailsDeleted());
       case ApiFailure(:final error):
         emit(MemoryDetailsLoaded(current.memory, message: error.message));

@@ -11,6 +11,7 @@ class Memory {
     this.placeAddress,
     this.coverImage,
     this.photos = const [],
+    this.photoIds = const [],
     this.photoCount = 0,
     this.isFavourite = false,
     this.visibility = 'private',
@@ -35,6 +36,11 @@ class Memory {
 
   /// All photo URLs, cover first.
   final List<String> photos;
+
+  /// The server ids of [photos], in the same order (empty in mock mode or when
+  /// the backend sent none). Edit memory needs them to remove a photo or
+  /// change the cover.
+  final List<String> photoIds;
   final int photoCount;
   final bool isFavourite;
 
@@ -55,6 +61,7 @@ class Memory {
         placeAddress: placeAddress,
         coverImage: coverImage,
         photos: photos,
+        photoIds: photoIds,
         photoCount: photoCount,
         isFavourite: isFavourite ?? this.isFavourite,
         visibility: visibility,

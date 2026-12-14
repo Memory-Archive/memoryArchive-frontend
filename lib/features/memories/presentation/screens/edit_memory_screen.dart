@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/networking/api_error.dart';
 import '../../../../core/networking/api_result.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/sky/sky_widgets.dart';
@@ -40,7 +41,9 @@ class EditMemoryScreen extends StatelessWidget {
     final result = await getIt<MemoriesRepository>().delete(memoryId);
     if (!context.mounted) return;
     switch (result) {
+      // 404: it is already gone (deleted on another screen or device).
       case ApiSuccess():
+      case ApiFailure(error: ApiError(type: ApiErrorType.notFound)):
         showSkyToast(context, 'Memory deleted.');
         context.go(AppRoutes.timeline);
       case ApiFailure(:final error):

@@ -96,7 +96,9 @@ class ApiError {
     };
 
     final message = switch (type) {
-      // Never show raw server errors to users.
+      // Never show raw server errors to users. A 503 is the backend's own
+      // "busy, try again in a moment" (a database lock), which is safe to show.
+      ApiErrorType.server when statusCode == 503 && serverMessage != null => serverMessage,
       ApiErrorType.server => AppStrings.genericError,
       ApiErrorType.notImplemented => AppStrings.notAvailableYet,
       ApiErrorType.tooManyRequests => serverMessage ?? AppStrings.tooManyAttempts,

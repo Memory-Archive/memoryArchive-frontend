@@ -162,4 +162,10 @@ class MockMemoriesRemoteDataSource implements MemoriesRemoteDataSource {
     await mockDelay(400);
     return photos.length;
   }
+
+  @override
+  Future<void> deletePhoto(String mediaId) => mockDelay(200);
+
+  @override
+  Future<void> setCoverPhoto(String mediaId) => mockDelay(200);
 }

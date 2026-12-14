@@ -31,6 +31,12 @@ abstract interface class MemoriesRemoteDataSource {
   /// Uploads [photos] to a saved memory, in order. With [firstIsCover] the
   /// first photo becomes the memory's cover. Returns how many were saved.
   Future<int> uploadPhotos(String memoryId, List<PickedPhoto> photos, {bool firstIsCover = false});
+
+  /// `DELETE /media/:mediaId`: removes one saved photo.
+  Future<void> deletePhoto(String mediaId);
+
+  /// `PUT /media/:mediaId/cover`: makes a saved photo the memory's cover.
+  Future<void> setCoverPhoto(String mediaId);
 }
 
 class MemoriesRemoteDataSourceImpl implements MemoriesRemoteDataSource {
@@ -102,4 +108,10 @@ class MemoriesRemoteDataSourceImpl implements MemoriesRemoteDataSource {
     await _dio.post<dynamic>(ApiEndpoints.memoryMedia(memoryId), data: form);
     return photos.length;
   }
+
+  @override
+  Future<void> deletePhoto(String mediaId) => _dio.delete<dynamic>(ApiEndpoints.media(mediaId));
+
+  @override
+  Future<void> setCoverPhoto(String mediaId) => _dio.put<dynamic>(ApiEndpoints.mediaCover(mediaId));
 }

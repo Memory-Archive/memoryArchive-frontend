@@ -122,6 +122,8 @@ class _MemoryFormViewState extends State<MemoryFormView> {
     if (state.status == MemoryFormStatus.saved && state.savedMemoryId != null) {
       if (state.photosNotUploaded) {
         showSkyToast(context, "Memory saved, but its photos couldn't be uploaded. Add them again from Edit.");
+      } else if (state.photoChangesFailed) {
+        showSkyToast(context, "Memory saved, but some photo changes didn't go through. Try again from Edit.");
       }
       final cubit = context.read<MemoryFormCubit>();
       if (cubit.isEditing) {
