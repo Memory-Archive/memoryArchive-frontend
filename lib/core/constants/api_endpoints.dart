@@ -27,6 +27,11 @@ abstract final class ApiEndpoints {
   // Answers `{ message, data: { user } }` with `user.photoUrl` set.
   static const String myPhoto = '/users/me/photo';
   static const String profilePhotoField = 'photo';
+  // Sessions (DAW-36): 501 on main. GET lists active sessions; DELETE
+  // /users/me/sessions/:id signs one out. "Sign out all other devices" calls
+  // the DELETE once for each other session.
+  static const String mySessions = '/users/me/sessions';
+  static String mySession(String id) => '/users/me/sessions/$id';
 
   // Memories. All 501 on main; `GET /memories` is built on the
   // `api/memories` branch. Query: page, limit (1–100), from, to, placeId,

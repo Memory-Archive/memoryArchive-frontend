@@ -13,6 +13,7 @@ import '../../../../core/sky/sky_widgets.dart';
 import '../../../../core/validation/validators.dart';
 import '../cubit/forgot_password_cubit.dart';
 import '../widgets/auth_layout.dart';
+import '../widgets/auth_note.dart';
 
 /// Forgot password: "Lost your way?" Calls `POST /auth/forgot-password`.
 /// When the link goes out, a comet flies into the envelope constellation.
@@ -138,7 +139,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           _comets.add(_Comet());
           _startCooldown();
         }
-        if (state.status == ForgotPasswordStatus.failure) setState(() => _shake++);
+        if (state.status == ForgotPasswordStatus.failure) {
+          HapticFeedback.mediumImpact();
+          setState(() => _shake++);
+        }
       },
       builder: (context, state) {
         // Stays true while sending again, or when sending again fails.
@@ -150,88 +154,101 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           layers: [_paint],
           top: 300,
           onBack: _back,
+          maxWidth: authFormMaxWidth,
           children: [
             const SkyHeading(before: 'Lost your\n', accent: 'way?', size: 44),
             const SizedBox(height: 10),
             Text(
               'We will send a comet to your inbox with a link to set a new password. '
               'The link works once, for 30 minutes.',
-              style: Sky.body2(size: 15, color: tokens.muted, height: 1.5),
+              style: Sky.body2(size: 14, color: tokens.muted, height: 1.45),
             ),
             const SizedBox(height: 28),
             Shake(
               trigger: _shake,
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SkyField(
-                      label: 'Email',
-                      controller: _email,
-                      hint: 'you@example.com',
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.done,
-                      autofillHints: const [AutofillHints.email],
-                      validator: Validators.compose([
-                        Validators.required('Enter your email'),
-                        Validators.email(),
-                      ]),
-                      serverError: state.fieldError('email'),
-                      onChanged: (_) => context.read<ForgotPasswordCubit>().clearError(),
-                      onSubmitted: (_) => _submit(),
-                    ),
-                    const SizedBox(height: 14),
-                    if (state.bannerMessage != null) ...[
-                      SkyErrorNote(state.bannerMessage!),
-                      const SizedBox(height: 12),
+              child: AutofillGroup(
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SkyField(
+                        label: 'Email',
+                        controller: _email,
+                        hint: 'you@example.com',
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.email],
+                        validator: Validators.compose([
+                          Validators.required('Enter your email'),
+                          Validators.email(),
+                        ]),
+                        serverError: state.fieldError('email'),
+                        onChanged: (_) => context.read<ForgotPasswordCubit>().clearError(),
+                        onSubmitted: (_) => _submit(),
+                      ),
+                      const SizedBox(height: 18),
+                      if (state.bannerMessage != null) ...[
+                        SkyErrorNote(state.bannerMessage!),
+                        const SizedBox(height: 12),
+                      ],
+                      SkyButton(
+                        label: !sent
+                            ? 'Send reset link'
+                            : coolingDown
+                                ? 'Send another comet in $_cooldownLeft s'
+                                : 'Send another comet',
+                        loading: state.isSubmitting,
+                        onPressed: unavailable || coolingDown ? null : _submit,
+                      ),
                     ],
-                    SkyButton(
-                      label: !sent
-                          ? 'Send reset link'
-                          : coolingDown
-                              ? 'Send another comet in $_cooldownLeft s'
-                              : 'Send another comet',
-                      loading: state.isSubmitting,
-                      onPressed: unavailable || coolingDown ? null : _submit,
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
             if (sent || unavailable) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               Rise(
+                // Once sent, wait for the comet to reach the envelope.
                 delay: Duration(milliseconds: sent ? 1000 : 0),
-                child: GlassCard(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        sent ? 'Comet delivered ✦' : 'Not available yet',
-                        style: Sky.body2(size: 16, weight: FontWeight.w700, color: tokens.fg),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        sent
-                            ? 'If an account uses $_sentTo, a reset link is waiting there. '
-                                'It works once, for 30 minutes.'
-                            : 'Password reset is coming in the next version. If you remember your password, go back and log in.',
-                        style: Sky.body2(size: 14, color: tokens.muted, height: 1.45),
-                      ),
-                      const SizedBox(height: 12),
-                      SkyLink(label: 'Back to log in', weight: FontWeight.w700, onTap: _back),
-                      if (sent) ...[
-                        const SizedBox(height: 10),
-                        SkyLink(
-                          label: 'I have a reset link',
-                          onTap: () => context.push(AppRoutes.resetPassword),
+                child: sent
+                    ? AuthNote(
+                        title: 'Comet delivered ✦',
+                        message: TextSpan(children: [
+                          const TextSpan(text: 'If an account uses '),
+                          TextSpan(text: _sentTo, style: TextStyle(fontWeight: FontWeight.w700, color: tokens.fg)),
+                          const TextSpan(text: ', a reset link is waiting there. It works once, for 30 minutes.'),
+                        ]),
+                        actions: [
+                          SkyLink(
+                            label: 'I have a reset link',
+                            size: 13,
+                            weight: FontWeight.w700,
+                            onTap: () => context.push(AppRoutes.resetPassword),
+                          ),
+                          SkyLink(label: 'Back to log in', size: 13, onTap: _back),
+                        ],
+                      )
+                    : AuthNote(
+                        symbol: '✧',
+                        title: 'Not available yet',
+                        message: const TextSpan(
+                          text: 'Password reset is coming in the next version. '
+                              'If you remember your password, go back and log in.',
                         ),
-                      ],
-                    ],
-                  ),
-                ),
+                        actions: [SkyLink(label: 'Back to log in', size: 13, weight: FontWeight.w700, onTap: _back)],
+                      ),
+              ),
+            ] else ...[
+              const SizedBox(height: 14),
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                children: [
+                  Text('Remembered it?', style: Sky.body2(size: 14, color: tokens.muted)),
+                  SkyLink(label: 'Back to log in', onTap: _back),
+                ],
               ),
             ],
           ],

@@ -34,6 +34,7 @@ class ApiError {
     required this.message,
     this.statusCode,
     this.fieldErrors = const {},
+    this.retryAfter,
   });
 
   factory ApiError.fromDio(DioException exception) {
@@ -48,13 +49,17 @@ class ApiError {
     }
     final response = exception.response;
     if (type == DioExceptionType.badResponse && response != null) {
-      return ApiError.fromResponse(response.statusCode ?? 0, response.data);
+      return ApiError.fromResponse(
+        response.statusCode ?? 0,
+        response.data,
+        retryAfter: _readRetryAfter(response.headers),
+      );
     }
     // connectionError, badCertificate, unknown: the server couldn't be reached.
     return const ApiError(type: ApiErrorType.network, message: AppStrings.networkError);
   }
 
-  factory ApiError.fromResponse(int statusCode, Object? body) {
+  factory ApiError.fromResponse(int statusCode, Object? body, {Duration? retryAfter}) {
     String? serverMessage;
     final fields = <String, String>{};
 
@@ -94,12 +99,34 @@ class ApiError {
       // Never show raw server errors to users.
       ApiErrorType.server => AppStrings.genericError,
       ApiErrorType.notImplemented => AppStrings.notAvailableYet,
-      ApiErrorType.tooManyRequests =>
-        serverMessage ?? 'Too many attempts. Wait a minute and try again.',
+      ApiErrorType.tooManyRequests => serverMessage ?? AppStrings.tooManyAttempts,
       _ => serverMessage ?? AppStrings.genericError,
     };
 
-    return ApiError(type: type, message: message, statusCode: statusCode, fieldErrors: fields);
+    return ApiError(
+      type: type,
+      message: message,
+      statusCode: statusCode,
+      fieldErrors: fields,
+      retryAfter: type == ApiErrorType.tooManyRequests ? retryAfter : null,
+    );
+  }
+
+  /// How long to wait after a 429, from `Retry-After` (seconds) or the
+  /// `RateLimit-Reset` header that express-rate-limit sends.
+  static Duration? _readRetryAfter(Headers headers) {
+    final retryAfter = headers.value('retry-after')?.trim();
+    if (retryAfter != null && retryAfter.isNotEmpty) {
+      final seconds = int.tryParse(retryAfter);
+      if (seconds != null) return Duration(seconds: seconds);
+    }
+    final reset = int.tryParse(headers.value('ratelimit-reset')?.trim() ?? '');
+    if (reset != null) return Duration(seconds: reset);
+    // Combined RateLimit header (draft-8): "limit=5, remaining=0, reset=42".
+    final combined = headers.value('ratelimit');
+    final match = combined == null ? null : RegExp(r'reset=(\d+)').firstMatch(combined);
+    if (match != null) return Duration(seconds: int.parse(match.group(1)!));
+    return null;
   }
 
   factory ApiError.parsing() => const ApiError(
@@ -115,10 +142,14 @@ class ApiError {
   final int? statusCode;
   final Map<String, String> fieldErrors;
 
+  /// 429 only: how long the server asked to wait, if it said.
+  final Duration? retryAfter;
+
   /// Message for one form field, or null.
   String? messageFor(String field) => fieldErrors[field];
 
   bool get isNotImplemented => type == ApiErrorType.notImplemented;
+  bool get isRateLimited => type == ApiErrorType.tooManyRequests;
   bool get isConnectionProblem =>
       type == ApiErrorType.network || type == ApiErrorType.timeout;
 
@@ -127,6 +158,7 @@ class ApiError {
         message: message ?? this.message,
         statusCode: statusCode,
         fieldErrors: fieldErrors ?? this.fieldErrors,
+        retryAfter: retryAfter,
       );
 
   @override
