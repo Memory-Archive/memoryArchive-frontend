@@ -19,6 +19,7 @@ class MemoryDto {
     this.placeAddress,
     this.coverUrl,
     this.photoUrls = const [],
+    this.photoIds = const [],
     this.photoCount = 0,
     this.isFavourite = false,
     this.visibility = 'private',
@@ -41,6 +42,7 @@ class MemoryDto {
     // Photos: `media` (or `mediaAssets`) items with a `url`, if the backend
     // sends them. Without file upload on the server there are none yet.
     final photoUrls = <String>[];
+    final photoIds = <String>[];
     String? cover = readString(json, const ['coverUrl', 'cover_url']);
     final media = json['media'] ?? json['mediaAssets'];
     if (media is List) {
@@ -49,11 +51,14 @@ class MemoryDto {
         final itemJson = asJsonMap(item, 'MemoryDto.media');
         final url = readString(itemJson, const ['secureUrl', 'secure_url', 'url', 'fileUrl', 'file_url']);
         if (url == null) continue;
+        final id = readString(itemJson, const ['id']) ?? '';
         if (readBool(itemJson, const ['isCover', 'is_cover'])) {
           cover ??= url;
           photoUrls.insert(0, url);
+          photoIds.insert(0, id);
         } else {
           photoUrls.add(url);
+          photoIds.add(id);
         }
       }
     }
@@ -84,6 +89,8 @@ class MemoryDto {
       placeAddress: placeAddress,
       coverUrl: cover,
       photoUrls: photoUrls,
+      // Only kept when every photo has an id, so the two lists always line up.
+      photoIds: photoIds.contains('') ? const [] : photoIds,
       photoCount: readInt(json, const ['photoCount', 'photo_count']) ?? photoUrls.length,
       isFavourite: readBool(json, const ['isFavourite', 'is_favourite']),
       visibility: readString(json, const ['visibility']) ?? 'private',
@@ -101,6 +108,7 @@ class MemoryDto {
   final String? placeAddress;
   final String? coverUrl;
   final List<String> photoUrls;
+  final List<String> photoIds;
   final int photoCount;
   final bool isFavourite;
   final String visibility;
@@ -117,6 +125,7 @@ class MemoryDto {
         placeAddress: placeAddress,
         coverImage: coverUrl,
         photos: photoUrls,
+        photoIds: photoIds,
         photoCount: photoCount,
         isFavourite: isFavourite,
         visibility: visibility,
