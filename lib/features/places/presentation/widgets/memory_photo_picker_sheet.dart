@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/helpers/date_format.dart';
 import '../../../../core/sky/sky_theme.dart';
-import '../../../../core/sky/sky_widgets.dart';
 import '../../../../core/widgets/app_image.dart';
 import '../../../memories/domain/entities/memory.dart';
 

@@ -29,7 +29,7 @@ class AuthRepositoryImpl implements AuthRepository {
   /// Saved in `auth_sessions.device_name`, so the user can tell their
   /// devices apart later.
   static String get _deviceName =>
-      'Dawenha app (${kIsWeb ? 'web' : defaultTargetPlatform.name})';
+      'Layaly app (${kIsWeb ? 'web' : defaultTargetPlatform.name})';
 
   @override
   Future<ApiResult<AppUser>> login({required String email, required String password}) async {

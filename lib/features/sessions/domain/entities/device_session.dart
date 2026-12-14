@@ -53,7 +53,7 @@ class DeviceSession {
                 : ua.contains('safari/')
                     ? 'Safari'
                     : ua.contains('dart/')
-                        ? 'Dawenha app'
+                        ? 'Layaly app'
                         : null;
     if (browser != null && os != null) return '$browser on $os';
     return browser ?? os ?? 'Unknown device';

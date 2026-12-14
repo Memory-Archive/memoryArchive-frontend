@@ -86,8 +86,9 @@ class AppRouter {
       case SessionStatus.unauthenticated:
         _afterUnlock = null;
         if (location == AppRoutes.splash) {
-          return _takePendingPublic() ??
-              (_session.onboardingSeen ? AppRoutes.login : AppRoutes.onboarding);
+          // Logged out: stay on the splash. It shows "Begin" (onboarding)
+          // and "I already have a sky" (log in), like the design.
+          return _takePendingPublic();
         }
         return loggedOutRoute || publicRoute ? null : AppRoutes.login;
       case SessionStatus.authenticated:

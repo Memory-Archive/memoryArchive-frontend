@@ -13,10 +13,14 @@ import '../../../../core/sky/sky_scene.dart';
 import '../../../../core/sky/sky_theme.dart';
 import '../../../../core/sky/sky_widgets.dart';
 
-/// First launch only: three steps the user plays with.
-/// 1. Tap three times to light three stars.
+/// Opened from the splash's "Begin": three steps the user can play with.
+/// 1. Tap to light stars.
 /// 2. Drag through five stars to draw a place's constellation.
 /// 3. Spin a whole galaxy.
+///
+/// Playing is optional: swipe left (or tap Next) for the next step and swipe
+/// right to go back. On the galaxy step a sideways drag on the galaxy spins
+/// it, so going back there is a swipe on the text below it.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -60,6 +64,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   double? _lastX;
   double _fade = 1;
 
+  // Swipe between steps.
+  Offset? _start;
+  DateTime _startTime = DateTime.now();
+  bool _linkedThisGesture = false;
+
   static const _copy = [
     ['STEP 1 · STARS', 'Every memory is a star.', 'A photo, a note, a day you never want to lose. Each one glows in your sky.'],
     ['STEP 2 · PLACES', 'Places pull them together.', 'Memories from the same place link into a constellation you can visit any time.'],
@@ -89,8 +98,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           GhostHint(GhostKind.tap, [() => _sky.at(120, 300)], label: 'tap'),
           GhostHint(GhostKind.tap, [() => _sky.at(260, 380)], label: 'tap'),
           GhostHint(GhostKind.tap, [() => _sky.at(170, 480)], label: 'tap'),
+          GhostHint(GhostKind.drag, [() => _sky.at(320, 640), () => _sky.at(90, 640)], label: 'swipe'),
         ],
-      1 => [GhostHint(GhostKind.drag, [for (final q in _shape) () => _sky.at(q.x, q.y)], label: 'connect')],
+      1 => [
+          GhostHint(GhostKind.drag, [for (final q in _shape) () => _sky.at(q.x, q.y)], label: 'connect'),
+          GhostHint(GhostKind.drag, [() => _sky.at(320, 640), () => _sky.at(90, 640)], label: 'swipe'),
+        ],
       _ => [GhostHint(GhostKind.drag, [() => _sky.at(90, 330), () => _sky.at(300, 330)], label: 'spin')],
     };
     _sky.hints(hints, max: 6);
@@ -102,19 +115,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     context.go(route);
   }
 
-  void _next() {
-    if (!_ready) {
-      _sky.ghost?.show();
-      _sky.addRipple(_sky.at(Sky.designWidth / 2, 330));
-      return;
-    }
+  void _next() => _goTo(_step + 1);
+
+  /// Moves to step [step] (0–2). Whatever the user played with on a step is
+  /// kept, so going back shows it again.
+  void _goTo(int step) {
+    if (step < 0 || step > 2 || step == _step) return;
     setState(() {
-      _step++;
-      _ready = false;
+      _step = step;
+      _ready = switch (step) {
+        0 => _placed.length >= 3,
+        1 => _chain.length == _shape.length,
+        _ => false,
+      };
       _fade = 0;
     });
     _setHints();
-    if (_step == 1) {
+    if (_step == 1 && _chain.length < _shape.length) {
       for (var i = 0; i < _shape.length; i++) {
         Future<void>.delayed(Duration(milliseconds: i * 120), () {
           if (mounted) _sky.burst(_sky.at(_shape[i].x, _shape[i].y), 10, speed: 2);
@@ -132,6 +149,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _link(_Pt q) {
+    _linkedThisGesture = true;
     q.on = true;
     _chain.add(q);
     _sky.burst(_sky.at(q.x, q.y), 14, speed: 3);
@@ -148,12 +166,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _down(PointerDownEvent e) {
     final p = e.position; // The scene fills the screen, so global = scene coordinates.
-    if (_step == 0 && _placed.length < 3 && p.dy < _sky.ay(560)) {
-      _placed.add(p);
-      _sky.burst(p, 26, speed: 4);
-      setState(() => _ready = _placed.length >= 3);
-      if (_ready) _sky.ghost?.retire();
-    }
+    _start = p;
+    _startTime = DateTime.now();
+    _linkedThisGesture = false;
     if (_step == 1) {
       _drawing = true;
       final h = _hit(p, 30);
@@ -174,7 +189,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  void _up(PointerEvent _) {
+  void _up(PointerUpEvent e) {
+    final start = _start;
+    _start = null;
+    if (start != null) {
+      final d = e.position - start;
+      final quick = DateTime.now().difference(_startTime) < const Duration(milliseconds: 700);
+      final swipe = quick && d.dx.abs() > 70 && d.dy.abs() < d.dx.abs() * .6 && !_linkedThisGesture;
+      if (swipe) {
+        if (d.dx < 0) {
+          _next();
+        } else if (_step < 2 || start.dy > _sky.ay(500)) {
+          // On the galaxy, a drag across it spins it; only a swipe on the
+          // text below goes back.
+          _goTo(_step - 1);
+        }
+      } else if (_step == 0 && d.distance < 14) {
+        _lightStar(e.position);
+      }
+    }
+    _cancel(e);
+  }
+
+  /// Step 1: a tap lights a star (up to three), like the design.
+  void _lightStar(Offset p) {
+    if (_placed.length >= 3 || p.dy >= _sky.ay(560)) return;
+    _placed.add(p);
+    _sky.burst(p, 26, speed: 4);
+    setState(() => _ready = _placed.length >= 3);
+    if (_ready) _sky.ghost?.retire();
+  }
+
+  void _cancel(PointerEvent _) {
     _drawing = false;
     _lastX = null;
     if (_step == 1 && _chain.length < _shape.length) {
@@ -304,7 +350,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 onPointerDown: _down,
                 onPointerMove: _move,
                 onPointerUp: _up,
-                onPointerCancel: _up,
+                onPointerCancel: (e) {
+                  _start = null;
+                  _cancel(e);
+                },
               ),
             ),
             Positioned(
@@ -390,7 +439,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                       ],
                     )
-                  : SkyButton(label: 'Next', dimmed: !_ready, onPressed: _next),
+                  : SkyButton(label: 'Next', onPressed: _next),
             ),
           ],
         ),

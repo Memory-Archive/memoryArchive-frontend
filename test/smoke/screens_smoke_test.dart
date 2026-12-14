@@ -81,10 +81,14 @@ void main() {
     await tester.pumpWidget(const RepaintBoundary(key: ValueKey('smoke-root'), child: DawenhaApp()));
     final router = getIt<AppRouter>().router;
 
-    // Splash, then onboarding (first run).
+    // Splash: logged out, it waits for "Begin" or "I already have a sky".
     await _wait(tester, 400);
     await _shot(tester, '01_splash');
-    await _wait(tester, 2600);
+    await _wait(tester, 3400);
+    expect(router.state.matchedLocation, AppRoutes.splash);
+    await _shot(tester, '01b_splash_buttons');
+    await tester.tap(find.text('Begin'));
+    await _wait(tester, 800);
     expect(router.state.matchedLocation, AppRoutes.onboarding);
     await _shot(tester, '02_onboarding');
     await tester.dragFrom(const Offset(320, 420), const Offset(-260, 0));
