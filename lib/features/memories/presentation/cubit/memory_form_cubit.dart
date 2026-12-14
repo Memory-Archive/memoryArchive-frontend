@@ -415,7 +415,14 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
       case ApiSuccess(:final data):
         var notUploaded = false;
         if (state.photos.isNotEmpty) {
-          final upload = await _memories.uploadPhotos(data.id, state.photos);
+          // The cover goes first so the backend can mark it (isCover applies to the
+          // first photo). When editing, the cover may be a photo already saved: then
+          // the new photos are only added.
+          final photos = List.of(state.photos);
+          final coverInNew = state.coverIndex - state.existingPhotos.length;
+          final firstIsCover = coverInNew >= 0 && coverInNew < photos.length;
+          if (firstIsCover) photos.insert(0, photos.removeAt(coverInNew));
+          final upload = await _memories.uploadPhotos(data.id, photos, firstIsCover: firstIsCover);
           notUploaded = upload is ApiFailure;
         }
         if (!isEditing) await _drafts.delete(_draftId);
