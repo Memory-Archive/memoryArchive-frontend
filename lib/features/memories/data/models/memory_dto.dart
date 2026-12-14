@@ -47,7 +47,7 @@ class MemoryDto {
       for (final item in media) {
         if (item is! Map) continue;
         final itemJson = asJsonMap(item, 'MemoryDto.media');
-        final url = readString(itemJson, const ['url', 'fileUrl', 'file_url']);
+        final url = readString(itemJson, const ['secureUrl', 'secure_url', 'url', 'fileUrl', 'file_url']);
         if (url == null) continue;
         if (readBool(itemJson, const ['isCover', 'is_cover'])) {
           cover ??= url;

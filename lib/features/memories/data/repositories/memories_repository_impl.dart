@@ -1,6 +1,4 @@
-import '../../../../core/constants/app_strings.dart';
 import '../../../../core/media/picked_photo.dart';
-import '../../../../core/networking/api_error.dart';
 import '../../../../core/networking/api_result.dart';
 import '../../../../core/networking/paged.dart';
 import '../../../../core/networking/safe_api_call.dart';
@@ -73,12 +71,8 @@ class MemoriesRepositoryImpl implements MemoriesRepository {
       });
 
   @override
-  Future<ApiResult<int>> uploadPhotos(String memoryId, List<PickedPhoto> photos) async {
+  Future<ApiResult<int>> uploadPhotos(String memoryId, List<PickedPhoto> photos, {bool firstIsCover = false}) async {
     if (photos.isEmpty) return const ApiSuccess(0);
-    return const ApiFailure(ApiError(
-      type: ApiErrorType.notImplemented,
-      message: AppStrings.notAvailableYet,
-      statusCode: 501,
-    ));
+    return safeApiCall(() => _remote.uploadPhotos(memoryId, photos, firstIsCover: firstIsCover));
   }
 }

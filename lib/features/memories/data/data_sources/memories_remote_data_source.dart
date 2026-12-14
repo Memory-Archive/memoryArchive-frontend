@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/media/picked_photo.dart';
 import '../../../../core/networking/json_helpers.dart';
 import '../../../../core/networking/paged.dart';
 import '../models/memory_dto.dart';
@@ -26,6 +27,10 @@ abstract interface class MemoriesRemoteDataSource {
   Future<void> delete(String id);
 
   Future<void> setFavourite(String id, bool isFavourite);
+
+  /// Uploads [photos] to a saved memory, in order. With [firstIsCover] the
+  /// first photo becomes the memory's cover. Returns how many were saved.
+  Future<int> uploadPhotos(String memoryId, List<PickedPhoto> photos, {bool firstIsCover = false});
 }
 
 class MemoriesRemoteDataSourceImpl implements MemoriesRemoteDataSource {
@@ -79,4 +84,22 @@ class MemoriesRemoteDataSourceImpl implements MemoriesRemoteDataSource {
   @override
   Future<void> setFavourite(String id, bool isFavourite) =>
       _dio.patch<dynamic>(ApiEndpoints.memory(id), data: {'isFavourite': isFavourite});
+
+  @override
+  Future<int> uploadPhotos(String memoryId, List<PickedPhoto> photos, {bool firstIsCover = false}) async {
+    final form = FormData();
+    for (final photo in photos) {
+      form.files.add(MapEntry(
+        'photo',
+        MultipartFile.fromBytes(
+          photo.bytes,
+          filename: photo.name,
+          contentType: DioMediaType.parse(photo.mimeType),
+        ),
+      ));
+    }
+    if (firstIsCover) form.fields.add(const MapEntry('isCover', 'true'));
+    await _dio.post<dynamic>(ApiEndpoints.memoryMedia(memoryId), data: form);
+    return photos.length;
+  }
 }

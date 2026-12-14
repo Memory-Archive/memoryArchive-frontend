@@ -1,5 +1,6 @@
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/asset_paths.dart';
+import '../../../../core/media/picked_photo.dart';
 import '../../../../core/networking/mock_http_error.dart';
 import '../../../../core/networking/paged.dart';
 import '../models/memory_dto.dart';
@@ -152,5 +153,13 @@ class MockMemoriesRemoteDataSource implements MemoriesRemoteDataSource {
       'isFavourite': old?.isFavourite ?? false,
       'visibility': body['visibility'] ?? old?.visibility ?? 'private',
     });
+  }
+
+  /// Mock mode has nowhere to store files: it accepts the photos and keeps
+  /// the memory's sample pictures.
+  @override
+  Future<int> uploadPhotos(String memoryId, List<PickedPhoto> photos, {bool firstIsCover = false}) async {
+    await mockDelay(400);
+    return photos.length;
   }
 }

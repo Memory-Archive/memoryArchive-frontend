@@ -35,8 +35,7 @@ abstract interface class MemoriesRepository {
   /// `PATCH /memories/:memoryId` with `{ isFavourite }`.
   Future<ApiResult<bool>> setFavourite(String id, bool isFavourite);
 
-  /// Uploads photos to a saved memory. The backend has no file upload yet
-  /// (`/memories/:id/media` takes metadata only and answers 501), so this
-  /// returns a "not implemented" failure without calling the server.
-  Future<ApiResult<int>> uploadPhotos(String memoryId, List<PickedPhoto> photos);
+  /// Uploads photos to a saved memory (`POST /memories/:id/media`). With
+  /// [firstIsCover] the first photo becomes the cover. Returns how many were saved.
+  Future<ApiResult<int>> uploadPhotos(String memoryId, List<PickedPhoto> photos, {bool firstIsCover = false});
 }

@@ -37,7 +37,9 @@ abstract final class ApiEndpoints {
   // tagId, q, sort (newest | oldest).
   static const String memories = '/memories';
   static String memory(String id) => '/memories/$id';
-  static String memoryMedia(String id) => '/memories/$id/media'; // 501, metadata only
+  // POST multipart/form-data: 1-10 images in the repeated `photo` field, plus
+  // `isCover=true` to make the first one the cover. JPG, PNG, WebP or HEIC, up to 5 MB each.
+  static String memoryMedia(String id) => '/memories/$id/media';
 
   // Places (shared, found or created by everyone).
   static const String places = '/places'; // GET search, POST find-or-create: working
