@@ -249,6 +249,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _SettingRow(symbol: '✎', title: 'Account', subtitle: 'Name, username and bio', onTap: () => context.push(AppRoutes.editProfile)),
                 const SizedBox(height: 10),
                 _SettingRow(symbol: '⚿', title: 'Change password', subtitle: 'Keep your sky yours', onTap: () => showChangePasswordSheet(context)),
+                const SizedBox(height: 10),
+                _SettingRow(
+                  icon: Icons.devices_rounded,
+                  title: 'Devices',
+                  subtitle: "Where you're logged in · sign out other devices",
+                  onTap: () => context.push(AppRoutes.devices),
+                ),
                 const SizedBox(height: 22),
                 Center(
                   child: Text('${AppStrings.appName} · version ${AppStrings.appVersion}', style: Sky.body2(size: 12, color: tokens.muted)),

@@ -34,6 +34,9 @@ already matches them: `api/memories` (list memories) and `api/saved-places`.
 | Profile | Name, @username, bio, memories · places · years, Favourites / Drafts tiles, memory grid | `GET /users/me` ✅, totals from `/memories` and `/saved-places` | partly |
 | Edit profile | Display name, username (409 "taken" shown under the field), bio with counter | `PATCH /users/me` | ✅ working |
 | Favourites | Memories and Places tabs | `GET /memories?favourite=true`, `GET /saved-places?favourite=true` | ⏳ |
+| Settings | Change password, Appearance (light / dark / system), App lock, About, **Log out** | `PATCH /users/me/password` ⏳, `POST /auth/logout` ✅ | partly |
+| Devices (Settings) | Active sessions with device and last active; **This device** first; sign out one, or **Sign out all other devices** | `GET /users/me/sessions`, `DELETE /users/me/sessions/:id` | ⏳ 501 (DAW-36) |
+| App lock | 4-digit PIN on this phone, asked on start and after 30 s in the background; "Forgot PIN?" logs out | none (secure storage) | |
 | Settings | Change password, Appearance (light / dark / system), App lock (PIN + **fingerprint / face**), **Privacy** (default visibility for new memories), About, **Log out** | `PATCH /users/me/password` ⏳, `POST /auth/logout` ✅ | partly |
 | App lock | 4-digit PIN on this phone, asked on start and after 30 s in the background; "Forgot PIN?" logs out. With fingerprint / face on, the system prompt opens first and the PIN pad is the fallback | none (secure storage) | |
 | Dark mode | Settings → Appearance; saved on the phone | none | |
@@ -183,6 +186,7 @@ The user is refreshed from `GET /users/me` whenever Profile opens.
 | Error body | `{ "message", "details": [{ "location", "path", "message" }] }`; each `path` becomes a field error under that field |
 | Auth header | `Authorization: Bearer <accessToken>` on everything except `/auth/...` |
 | 501 | "Coming soon", never a crash |
+| 429 | Log in and Create account show the server's message with a countdown (from `Retry-After` or `RateLimit-Reset`, else 1 minute) and keep the button off until it ends |
 | Users | `GET /users/me` → `data: { user, counts }`. `PATCH /users/me` takes only `username`, `displayName` and `bio` (null clears a field). A taken username returns 409 "Username is already taken" |
 | Password | 8–128 characters; changing it needs `{ currentPassword, newPassword }`, and the new one must be different |
 | Places | Places are **shared by everyone** (`/places`, find-or-create). Your own list is **saved places** (`/saved-places`): `status` is `planned` ("Want to visit") or `visited`, plus `notes` (up to 2000 characters) and `isFavourite`. A place's name and position can't be edited; only the saved place's status and note can |
@@ -209,6 +213,7 @@ done:
    photo URL in responses. Until there is, the app keeps photos on the phone:
    a memory saves without them, and the app says so.
 5. **Change password** (`PATCH /users/me/password`): 501.
+5b. **Sessions** (DAW-36): `GET /users/me/sessions` and `DELETE /users/me/sessions/:id` answer 501. The app reads `id`, `deviceName`, `userAgent`, `ipAddress`, `createdAt`, optional `lastActiveAt` and `isCurrent`. Without `isCurrent` it finds this device from the access token's `sid`. "Sign out all other devices" calls the DELETE once per other session (no bulk route needed). Rate limiting on `/auth/login` and `/auth/signup` should answer 429 with `Retry-After`.
 6. **On This Day** (`GET /memories/on-this-day`): planned route. The app
    doesn't call it yet; see `getOnThisDay()` in the memories repository.
 7. **Then & Now** (`/media-comparisons`): 501. It needs uploaded photos too.
