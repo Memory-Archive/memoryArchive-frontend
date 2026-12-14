@@ -51,6 +51,7 @@ class MemoryFormState {
     this.savedMemoryId,
     this.photosNotUploaded = false,
     this.message,
+    this.visibility = 'private',
   });
 
   final MemoryFormStatus status;
@@ -83,6 +84,10 @@ class MemoryFormState {
   /// One-off message for a snack bar.
   final String? message;
 
+  /// `private` or `friends`. New memory starts with the default from
+  /// Settings → Privacy and sends it on `POST /memories`.
+  final String visibility;
+
   static const int maxPhotos = 10;
 
   int get allPhotoCount => existingPhotos.length + photos.length;
@@ -109,6 +114,7 @@ class MemoryFormState {
     String? savedMemoryId,
     bool? photosNotUploaded,
     String? message,
+    String? visibility,
   }) =>
       MemoryFormState(
         status: status ?? this.status,
@@ -127,6 +133,7 @@ class MemoryFormState {
         savedMemoryId: savedMemoryId ?? this.savedMemoryId,
         photosNotUploaded: photosNotUploaded ?? this.photosNotUploaded,
         message: message,
+        visibility: visibility ?? this.visibility,
       );
 }
 
@@ -146,6 +153,7 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
     this.memoryId,
     String? draftId,
     ChosenPlace? initialPlace,
+    String defaultVisibility = 'private',
   })  : _memories = memories,
         _places = places,
         _drafts = drafts,
@@ -154,6 +162,7 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
         super(MemoryFormState(
           status: memoryId == null ? MemoryFormStatus.ready : MemoryFormStatus.loading,
           place: initialPlace,
+          visibility: defaultVisibility,
         ));
 
   final MemoriesRepository _memories;
@@ -380,6 +389,8 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
       memoryTime: state.memoryTime,
       description: state.description,
       placeId: state.place?.id,
+      // Editing keeps the memory's own visibility; only New memory sends it.
+      visibility: isEditing ? null : state.visibility,
     );
     final result = isEditing ? await _memories.update(memoryId!, input) : await _memories.create(input);
     if (isClosed) return;

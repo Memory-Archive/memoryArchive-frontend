@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -18,6 +21,10 @@ import '../widgets/password_strength_meter.dart';
 /// screen with [token]. Without a token (opened from "I have a reset link",
 /// or a link without one) the screen asks the user to paste the link or code.
 /// The token stays in memory only.
+///
+/// Above the form a padlock is drawn in stars. Each step of password
+/// strength and the two passwords matching light one star of its shackle;
+/// when all five are lit the keyhole glows.
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({super.key, this.token});
 
@@ -37,7 +44,75 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   bool _confirmObscured = true;
   int _shake = 0;
 
+  // The padlock, in the 390 × 844 design frame.
+  static const List<List<double>> _shackle = [
+    [172, 146], [170, 116], [195, 98], [220, 116], [218, 146],
+  ];
+  static const List<List<double>> _body = [[160, 146], [230, 146], [230, 202], [160, 202]];
+  static const double _keyX = Sky.designWidth / 2, _keyY = 172;
+  final List<double> _lit = List.filled(5, 0);
+  double _open = 0;
+  int _steps = 0;
+
   bool get _hasLinkToken => (widget.token ?? '').trim().isNotEmpty;
+
+  /// 0 to 5: password strength (0 to 4), plus one when both passwords match.
+  int _progress() {
+    final password = _password.text;
+    if (password.isEmpty) return 0;
+    final match = password == _confirm.text ? 1 : 0;
+    return math.min(_shackle.length, passwordStrength(password) + match);
+  }
+
+  void _paint(Canvas canvas, Size size, SkyController sky) {
+    final dt = sky.dt;
+    final day = sky.day > .5;
+    final lineColor = day ? Sky.dayStar : Sky.soft;
+    final steps = _progress();
+    if (steps > _steps) {
+      final s = _shackle[steps - 1];
+      sky.burst(sky.at(s[0], s[1]), 12, speed: 2.6);
+    }
+    _steps = steps;
+    for (var i = 0; i < _lit.length; i++) {
+      _lit[i] += ((i < steps ? 1 : 0) - _lit[i]) * math.min(1, .12 * dt);
+    }
+    final done = _lit.last;
+    _open += ((steps == _shackle.length ? 1 : 0) - _open) * math.min(1, .08 * dt);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3;
+
+    // The body: a faint outline that firms up as the lock fills.
+    final body = Path();
+    for (var i = 0; i < _body.length; i++) {
+      final p = sky.at(_body[i][0], _body[i][1]);
+      i == 0 ? body.moveTo(p.dx, p.dy) : body.lineTo(p.dx, p.dy);
+    }
+    body.close();
+    canvas.drawPath(body, line..color = lineColor.withValues(alpha: .3 + done * .4));
+    for (final c in _body) {
+      final p = sky.at(c[0], c[1]);
+      drawStar(canvas, p.dx, p.dy, 1.4 + done, .45 + done * .5, day: sky.day);
+    }
+
+    // The shackle: lifts a little when every star is lit (unlocked).
+    Offset at(int i) => sky.at(_shackle[i][0], _shackle[i][1] - (i == _shackle.length - 1 ? 0 : _open * 10));
+    for (var i = 1; i < _shackle.length; i++) {
+      final k = math.min(_lit[i - 1], _lit[i]);
+      final a = at(i - 1), b = at(i);
+      canvas.drawLine(a, Offset.lerp(a, b, k)!, line..color = lineColor.withValues(alpha: .15 + k * .55));
+    }
+    for (var i = 0; i < _shackle.length; i++) {
+      final p = at(i);
+      final twinkle = _lit[i] > .5 ? math.sin(sky.t * 3 + i) * .4 : 0.0;
+      drawStar(canvas, p.dx, p.dy, 1.2 + _lit[i] * 2.4 + twinkle, .3 + _lit[i] * .7, day: sky.day);
+    }
+
+    // The keyhole glows once the password is ready.
+    final key = sky.at(_keyX, _keyY);
+    drawStar(canvas, key.dx, key.dy, 1.8 + done * (3 + math.sin(sky.t * 2.4) * .6), .4 + done * .6, day: sky.day);
+  }
 
   @override
   void dispose() {
@@ -67,9 +142,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   void _onStateChanged(BuildContext context, ResetPasswordState state) {
     switch (state.status) {
       case ResetPasswordStatus.success:
+        HapticFeedback.lightImpact();
         showSkyToast(context, 'Password changed. Log in with your new password.');
         _toLogin();
       case ResetPasswordStatus.failure:
+        HapticFeedback.mediumImpact();
         setState(() => _shake++);
       default:
         break;
@@ -84,34 +161,51 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       builder: (context, state) {
         return AuthLayout(
           controller: _sky,
-          layers: const [],
-          top: 200,
+          layers: [_paint],
+          top: 300,
           onBack: () => context.canPop() ? context.pop() : _toLogin(),
+          maxWidth: authFormMaxWidth,
           children: switch (state.status) {
-            ResetPasswordStatus.invalidLink => [
-                _ResultCard(
-                  title: "This link doesn't work",
-                  message: 'Reset links work once, for 30 minutes, and only the newest one you '
-                      "asked for. This one has expired, was already used or isn't valid. "
-                      'Ask for a new link to try again.',
-                  primaryLabel: 'Request a new link',
-                  onPrimary: _requestNewLink,
-                  onLogin: _toLogin,
-                ),
-              ],
-            ResetPasswordStatus.unavailable => [
-                _ResultCard(
-                  title: 'Not available yet',
-                  message: 'Password reset is coming in the next version. If you remember your '
-                      'password, go back and log in.',
-                  onLogin: _toLogin,
-                ),
-              ],
+            ResetPasswordStatus.invalidLink => _buildResult(
+                symbol: '✕',
+                title: "This link doesn't work",
+                message: 'Reset links work once, for 30 minutes, and only the newest one you '
+                    "asked for. This one has expired, was already used or isn't valid. "
+                    'Ask for a new link to try again.',
+                action: 'Request a new link',
+                onAction: _requestNewLink,
+              ),
+            ResetPasswordStatus.unavailable => _buildResult(
+                title: 'Not available yet',
+                message: 'Password reset is coming in the next version. If you remember your '
+                    'password, go back and log in.',
+              ),
             _ => _buildForm(context, state),
           },
         );
       },
     );
+  }
+
+  /// When the form can't be used: what happened and what to do, as the
+  /// app's centred [SkyMessage], with the way back to Log in under it.
+  List<Widget> _buildResult({
+    required String title,
+    required String message,
+    String symbol = '✧',
+    String? action,
+    VoidCallback? onAction,
+  }) {
+    return [
+      Rise(
+        child: Semantics(
+          liveRegion: true,
+          child: SkyMessage(symbol: symbol, title: title, message: message, action: action, onAction: onAction),
+        ),
+      ),
+      const SizedBox(height: 14),
+      Center(child: SkyLink(label: 'Back to log in', onTap: _toLogin)),
+    ];
   }
 
   List<Widget> _buildForm(BuildContext context, ResetPasswordState state) {
@@ -121,7 +215,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       const SizedBox(height: 10),
       Text(
         "You'll use it the next time you log in, on every device.",
-        style: Sky.body2(size: 15, color: tokens.muted, height: 1.5),
+        style: Sky.body2(size: 14, color: tokens.muted, height: 1.45),
       ),
       const SizedBox(height: 28),
       Shake(
@@ -148,7 +242,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     ]),
                     onChanged: _onEdited,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                 ],
                 SkyField(
                   label: 'New password',
@@ -174,7 +268,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   valueListenable: _password,
                   builder: (context, value, _) => PasswordStrengthMeter(password: value.text),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 SkyField(
                   label: 'Confirm password',
                   controller: _confirm,
@@ -232,7 +326,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   }
 }
 
-/// A rule with a tick that lights up when it's met.
+/// A rule with a star that lights up when it's met, like the strength bars.
 class _Check extends StatelessWidget {
   const _Check({required this.text, required this.met});
 
@@ -248,58 +342,19 @@ class _Check extends StatelessWidget {
       excludeSemantics: true,
       child: Row(
         children: [
-          Icon(met ? Icons.check_circle : Icons.check_circle_outline, size: 18, color: color),
+          SizedBox(
+            width: 18,
+            child: AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 250),
+              style: Sky.body2(size: 14, color: color).copyWith(
+                shadows: met && !tokens.day ? const [Shadow(color: Sky.glow, blurRadius: 10)] : null,
+              ),
+              child: Text(met ? '✦' : '✧', textAlign: TextAlign.center),
+            ),
+          ),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: Sky.body2(size: 13, color: color))),
         ],
-      ),
-    );
-  }
-}
-
-/// The end state when the form can't be used: what happened and what to do.
-class _ResultCard extends StatelessWidget {
-  const _ResultCard({
-    required this.title,
-    required this.message,
-    required this.onLogin,
-    this.primaryLabel,
-    this.onPrimary,
-  });
-
-  final String title;
-  final String message;
-  final String? primaryLabel;
-  final VoidCallback? onPrimary;
-  final VoidCallback onLogin;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = SkyTokens.of(context);
-    return Rise(
-      child: GlassCard(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              liveRegion: true,
-              child: Text(title, style: Sky.body2(size: 18, weight: FontWeight.w700, color: tokens.fg)),
-            ),
-            const SizedBox(height: 6),
-            Text(message, style: Sky.body2(size: 14, color: tokens.muted, height: 1.45)),
-            const SizedBox(height: 16),
-            if (primaryLabel != null && onPrimary != null) ...[
-              SkyButton(label: primaryLabel!, onPressed: onPrimary),
-              const SizedBox(height: 12),
-            ],
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SkyLink(label: 'Back to log in', weight: FontWeight.w700, onTap: onLogin),
-            ),
-          ],
-        ),
       ),
     );
   }

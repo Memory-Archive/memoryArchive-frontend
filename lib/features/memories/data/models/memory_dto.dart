@@ -134,6 +134,7 @@ Map<String, dynamic> memoryInputToJson(MemoryInput input) => {
       'memoryTime': input.memoryTime == null ? null : '${input.memoryTime}:00',
       'description': (input.description?.trim().isEmpty ?? true) ? null : input.description!.trim(),
       'placeId': input.placeId,
+      if (input.visibility != null) 'visibility': input.visibility,
     };
 
 Paged<MemoryDto> parseMemoryPage(Object? data) => parsePaged(data, MemoryDto.fromJson, 'memories');
