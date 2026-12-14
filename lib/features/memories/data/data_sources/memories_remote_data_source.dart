@@ -88,8 +88,9 @@ class MemoriesRemoteDataSourceImpl implements MemoriesRemoteDataSource {
   Future<void> delete(String id) => _dio.delete<dynamic>(ApiEndpoints.memory(id));
 
   @override
-  Future<void> setFavourite(String id, bool isFavourite) =>
-      _dio.patch<dynamic>(ApiEndpoints.memory(id), data: {'isFavourite': isFavourite});
+  Future<void> setFavourite(String id, bool isFavourite) => isFavourite
+      ? _dio.post<dynamic>(ApiEndpoints.memoryFavourite(id))
+      : _dio.delete<dynamic>(ApiEndpoints.memoryFavourite(id));
 
   @override
   Future<int> uploadPhotos(String memoryId, List<PickedPhoto> photos, {bool firstIsCover = false}) async {

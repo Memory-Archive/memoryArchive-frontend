@@ -77,6 +77,7 @@ class _MemoryFormViewState extends State<MemoryFormView> {
   double _hole = 0;
   bool _gone = false;
   Timer? _deleteTimer;
+  bool _deleting = false;
 
   @override
   void initState() {
@@ -93,7 +94,12 @@ class _MemoryFormViewState extends State<MemoryFormView> {
 
   @override
   void dispose() {
-    _deleteTimer?.cancel();
+    // Left the screen during the few seconds to undo: the memory was released,
+    // so the delete still goes through (the screen is gone, so nothing is shown).
+    if (_deleteTimer?.isActive ?? false) {
+      _deleteTimer!.cancel();
+      if (!_deleting) widget.onDelete?.call();
+    }
     _title.dispose();
     _note.dispose();
     _images.dispose();
@@ -478,7 +484,14 @@ class _MemoryFormViewState extends State<MemoryFormView> {
 
   Future<void> _deleteNow() async {
     _deleteTimer?.cancel();
-    await widget.onDelete?.call();
+    // "Delete now" and the timer can both fire: send the delete once.
+    if (_deleting) return;
+    _deleting = true;
+    try {
+      await widget.onDelete?.call();
+    } finally {
+      _deleting = false;
+    }
     // Still here: the delete failed (the screen showed why), so bring the
     // memory back.
     if (mounted) _undo();

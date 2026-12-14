@@ -37,6 +37,8 @@ abstract final class ApiEndpoints {
   // tagId, q, sort (newest | oldest).
   static const String memories = '/memories';
   static String memory(String id) => '/memories/$id';
+  // POST stars the memory, DELETE unstars it (owner only).
+  static String memoryFavourite(String id) => '/memories/$id/favourite';
   // POST multipart/form-data: 1-10 images in the repeated `photo` field, plus
   // `isCover=true` to make the first one the cover. JPG, PNG, WebP or HEIC, up to 5 MB each.
   static String memoryMedia(String id) => '/memories/$id/media';
