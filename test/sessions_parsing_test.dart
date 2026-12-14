@@ -36,7 +36,7 @@ void main() {
           'sessions': [
             {
               'id': 's1',
-              'device_name': 'Dawenha app (android)',
+              'device_name': 'Layaly app (android)',
               'ip_address': '10.0.0.1',
               'created_at': '2026-12-13T18:00:00.000Z',
               'is_current': true,
@@ -46,7 +46,7 @@ void main() {
       });
       final s = sessions.single.toEntity();
       expect(s.id, 's1');
-      expect(s.deviceName, 'Dawenha app (android)');
+      expect(s.deviceName, 'Layaly app (android)');
       expect(s.ipAddress, '10.0.0.1');
       expect(s.createdAt, isNotNull);
       expect(s.isCurrent, isTrue);
@@ -71,7 +71,7 @@ void main() {
     );
     expect(chrome.displayName, 'Chrome on Windows');
     expect(const DeviceSession(id: 'y').displayName, 'Unknown device');
-    expect(const DeviceSession(id: 'z', deviceName: 'Dawenha app (android)').kind, DeviceKind.phone);
+    expect(const DeviceSession(id: 'z', deviceName: 'Layaly app (android)').kind, DeviceKind.phone);
   });
 
   test('the repository marks this device from the access token and puts it first', () async {

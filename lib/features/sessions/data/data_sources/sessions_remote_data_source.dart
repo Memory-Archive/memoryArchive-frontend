@@ -35,7 +35,7 @@ class MockSessionsRemoteDataSource implements SessionsRemoteDataSource {
   final List<SessionDto> _sessions = [
     SessionDto(
       id: 'mock-current',
-      deviceName: 'Dawenha app (android)',
+      deviceName: 'Layaly app (android)',
       ipAddress: '197.34.10.2',
       createdAt: DateTime.now().subtract(const Duration(minutes: 3)),
       isCurrent: true,
@@ -43,13 +43,13 @@ class MockSessionsRemoteDataSource implements SessionsRemoteDataSource {
     SessionDto(
       id: 'mock-laptop',
       userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
-      deviceName: 'Dawenha app (web)',
+      deviceName: 'Layaly app (web)',
       ipAddress: '41.65.3.77',
       createdAt: DateTime.now().subtract(const Duration(hours: 5)),
     ),
     SessionDto(
       id: 'mock-iphone',
-      deviceName: 'Dawenha app (iOS)',
+      deviceName: 'Layaly app (iOS)',
       ipAddress: '156.204.8.19',
       createdAt: DateTime.now().subtract(const Duration(days: 4)),
     ),

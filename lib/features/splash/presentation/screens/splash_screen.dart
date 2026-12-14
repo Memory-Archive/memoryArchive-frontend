@@ -2,16 +2,22 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/di/injection.dart';
+import '../../../../core/routing/app_routes.dart';
+import '../../../../core/session/session_manager.dart';
 import '../../../../core/sky/ghost_finger.dart';
 import '../../../../core/sky/sky_page.dart';
 import '../../../../core/sky/sky_scene.dart';
 import '../../../../core/sky/sky_theme.dart';
 import '../../../../core/sky/sky_widgets.dart';
 
-/// Splash: stars fly together to spell "dawenha". A tap scatters them and
-/// the pointer pushes them aside. Shown while the saved session is checked;
-/// the router moves on by itself.
+/// Splash: stars fly together to spell "layaly". A tap scatters them and
+/// the pointer pushes them aside. While the saved session is checked it says
+/// "Opening your sky…". Logged in, the router then moves on to Home by
+/// itself. Logged out, the splash stays and shows "Begin" (onboarding) and
+/// "I already have a sky" (log in), like the design.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -62,7 +68,7 @@ class _SplashScreenState extends State<SplashScreen> {
     super.dispose();
   }
 
-  /// Samples the word "dawenha" every 3 px, like the prototype.
+  /// Samples the word "layaly" every 3 px, like the prototype.
   Future<void> _build(Size size) async {
     if (_building || size == _builtFor || size.isEmpty) return;
     _building = true;
@@ -70,7 +76,7 @@ class _SplashScreenState extends State<SplashScreen> {
     const h = 220;
     var fs = 92.0;
     TextPainter painter() => TextPainter(
-          text: TextSpan(text: 'dawenha', style: Sky.heading(size: fs, color: Colors.white, height: 1)),
+          text: TextSpan(text: 'layaly', style: Sky.heading(size: fs, color: Colors.white, height: 1)),
           textDirection: TextDirection.ltr,
         )..layout();
     var tp = painter();
@@ -173,7 +179,7 @@ class _SplashScreenState extends State<SplashScreen> {
               top: 64 * box.maxHeight / Sky.designHeight,
               child: IgnorePointer(
                 child: Text(
-                  'دوّنها · DAWENHA',
+                  'ليالي · LAYALY',
                   textAlign: TextAlign.center,
                   style: Sky.body2(size: 12, color: tokens.muted, letterSpacing: 12 * .3),
                 ),
@@ -194,10 +200,43 @@ class _SplashScreenState extends State<SplashScreen> {
                 ),
               ),
             ),
-            const Positioned(left: 0, right: 0, bottom: 44, child: Center(child: _Checking())),
+            const Positioned(left: 24, right: 24, bottom: 44, child: _Bottom()),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The bottom of the splash: "Opening your sky…" while the saved session is
+/// checked, then the two buttons once we know the user is logged out.
+class _Bottom extends StatelessWidget {
+  const _Bottom();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = getIt<SessionManager>();
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) {
+        if (session.status != SessionStatus.unauthenticated) return const Center(child: _Checking());
+        return Rise(
+          key: const ValueKey('splash-buttons'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SkyButton(label: 'Begin', onPressed: () => context.go(AppRoutes.onboarding)),
+              const SizedBox(height: 12),
+              GhostButton(
+                label: 'I already have a sky',
+                expand: true,
+                onPressed: () => context.go(AppRoutes.login),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

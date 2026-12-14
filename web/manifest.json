@@ -1,11 +1,11 @@
 {
-    "name": "memories_archive",
-    "short_name": "memories_archive",
+    "name": "Layaly",
+    "short_name": "Layaly",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Layaly — every memory becomes a star.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

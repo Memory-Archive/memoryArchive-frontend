@@ -660,7 +660,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Row(
                         children: [
                           Text.rich(TextSpan(children: [
-                            TextSpan(text: 'dawenha', style: Sky.heading(size: 18, color: tokens.fg, height: 1).copyWith(letterSpacing: -.36)),
+                            TextSpan(text: 'layaly', style: Sky.heading(size: 18, color: tokens.fg, height: 1).copyWith(letterSpacing: -.36)),
                             TextSpan(text: '.', style: Sky.heading(size: 18, color: tokens.accent, height: 1)),
                           ])),
                           const Spacer(),
