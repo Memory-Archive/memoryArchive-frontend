@@ -21,10 +21,11 @@ import '../../../memories/domain/repositories/memories_repository.dart';
 import '../../../places/domain/repositories/places_repository.dart';
 import '../../domain/repositories/profile_repository.dart';
 import '../cubit/profile_cubit.dart';
+import '../widgets/profile_avatar.dart';
 
 /// Profile: "Your galaxy". Every memory is a star on a spiral galaxy that
 /// spins (drag to turn it); favourites have gold rings. Tap a star to peek
-/// at a memory. Initials in the middle, name, and counters that count up:
+/// at a memory. Profile photo (or initials) in the middle, name, and counters that count up:
 /// memories · places · years. Then Favourites, Drafts and Edit profile.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -293,20 +294,11 @@ class _ProfileViewState extends State<_ProfileView> {
                       await context.push(AppRoutes.editProfile);
                       if (context.mounted) context.read<ProfileCubit>().load();
                     },
-                    child: Container(
-                      width: 68,
-                      height: 68,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: tokens.day ? Colors.white : const Color(0xFF0B1220),
-                        border: Border.all(color: tokens.accent, width: 2),
-                        boxShadow: [
-                          BoxShadow(color: tokens.accent.withValues(alpha: .08), spreadRadius: 6),
-                          BoxShadow(color: tokens.accent.withValues(alpha: .45), blurRadius: 36),
-                        ],
-                      ),
-                      child: Text(_initials(user?.nameToShow ?? ''), style: Sky.heading(size: 26, color: tokens.accent)),
+                    child: ProfileAvatar(
+                      size: 68,
+                      initials: _initials(user?.nameToShow ?? ''),
+                      initialsSize: 26,
+                      photoUrl: user?.photoUrl,
                     ),
                   ),
                 ),

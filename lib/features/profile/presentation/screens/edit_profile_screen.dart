@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/helpers/form_status.dart';
+import '../../../../core/networking/api_error.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/session/app_user.dart';
 import '../../../../core/session/session_manager.dart';
@@ -16,9 +17,13 @@ import '../../../../core/sky/sky_widgets.dart';
 import '../../../../core/validation/validators.dart';
 import '../../domain/repositories/profile_repository.dart';
 import '../cubit/edit_profile_cubit.dart';
+import '../cubit/profile_photo_cubit.dart';
+import '../widgets/profile_avatar.dart';
 
 /// Edit profile: display name, username and bio (`PATCH /users/me`). The
-/// email can't be changed here. Profile photos aren't in the backend yet.
+/// email can't be changed here. The camera button changes the profile photo
+/// (`PUT /users/me/photo`, DAW-133): it uploads right away, on its own,
+/// without waiting for Save.
 ///
 /// A glowing orb carries your initials; it pulses and sends a star into
 /// orbit as you type, and its light leans toward your finger.
@@ -29,8 +34,11 @@ class EditProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = getIt<SessionManager>().user;
     if (user == null) return SkyPage(child: const Center(child: SkyLoader()));
-    return BlocProvider(
-      create: (_) => EditProfileCubit(getIt<ProfileRepository>(), user),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => EditProfileCubit(getIt<ProfileRepository>(), user)),
+        BlocProvider(create: (_) => ProfilePhotoCubit(getIt<ProfileRepository>(), photoUrl: user.photoUrl)),
+      ],
       child: _EditProfileView(user: user),
     );
   }
@@ -93,6 +101,35 @@ class _EditProfileViewState extends State<_EditProfileView> {
           displayName: _displayName.text,
           bio: _bio.text,
         );
+  }
+
+  Future<void> _changePhoto() async {
+    final cubit = context.read<ProfilePhotoCubit>();
+    if (cubit.state.isUploading) return;
+    final tokens = SkyTokens.of(context);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: tokens.day ? Colors.white : const Color(0xF20D161E),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GlassRow(title: '◫  Choose from your photos', onTap: () => Navigator.of(sheet).pop('gallery')),
+              const SizedBox(height: 8),
+              GlassRow(title: '◉  Take a photo', onTap: () => Navigator.of(sheet).pop('camera')),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    _pulse = 1;
+    await cubit.pick(fromCamera: choice == 'camera');
   }
 
   void _paint(Canvas canvas, Size size, SkyController sky) {
@@ -179,23 +216,22 @@ class _EditProfileViewState extends State<_EditProfileView> {
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        Container(
-                          width: 108,
-                          height: 108,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: tokens.day ? Colors.white : const Color(0xFF0B1220),
-                            border: Border.all(color: tokens.accent, width: 2),
-                            boxShadow: [
-                              BoxShadow(color: tokens.fg.withValues(alpha: .03), spreadRadius: 8),
-                              BoxShadow(color: tokens.accent.withValues(alpha: .53), blurRadius: 46),
-                            ],
-                          ),
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 220),
-                            transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
-                            child: Text(_ini, key: ValueKey(_ini), style: Sky.heading(size: 40, color: tokens.accent)),
+                        BlocBuilder<ProfilePhotoCubit, ProfilePhotoState>(
+                          builder: (context, photo) => Semantics(
+                            button: true,
+                            label: 'Your profile picture. Change photo',
+                            child: GestureDetector(
+                              onTap: _changePhoto,
+                              child: ProfileAvatar(
+                                size: 108,
+                                initials: _ini,
+                                initialsSize: 40,
+                                photoUrl: photo.photoUrl,
+                                preview: photo.preview,
+                                progress: photo.isUploading ? photo.progress : null,
+                                glow: .53,
+                              ),
+                            ),
                           ),
                         ),
                         Positioned(
@@ -204,7 +240,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
                           child: Tooltip(
                             message: 'Change photo',
                             child: GestureDetector(
-                              onTap: () => showSkyToast(context, 'Profile photos are coming soon.'),
+                              onTap: _changePhoto,
                               child: Container(
                                 width: 38,
                                 height: 38,
@@ -223,6 +259,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
                     ),
                   ),
                 ),
+                const _PhotoStatus(),
                 SkyField(
                   label: 'Name',
                   controller: _displayName,
@@ -285,6 +322,63 @@ class _EditProfileViewState extends State<_EditProfileView> {
                 SkyButton(label: 'Save', loading: saving, onPressed: _save),
               ],
             ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Under the profile picture: upload progress, or the error with "Try again".
+/// Shows a toast when the new photo is saved.
+class _PhotoStatus extends StatelessWidget {
+  const _PhotoStatus();
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SkyTokens.of(context);
+    return BlocConsumer<ProfilePhotoCubit, ProfilePhotoState>(
+      listenWhen: (a, b) => a.status != b.status,
+      listener: (context, state) {
+        if (state.status == PhotoUploadStatus.success) showSkyToast(context, 'Profile photo updated.');
+      },
+      builder: (context, state) {
+        final cubit = context.read<ProfilePhotoCubit>();
+        final error = state.error;
+        final Widget child;
+        if (state.isUploading) {
+          child = Text(
+            'Uploading photo… ${(state.progress * 100).round()}%',
+            textAlign: TextAlign.center,
+            style: Sky.body2(size: 13, color: tokens.muted),
+          );
+        } else if (state.status == PhotoUploadStatus.failure && error != null) {
+          final retryable = cubit.canRetry && !error.isNotImplemented && error.type != ApiErrorType.validation;
+          child = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SkyErrorNote(error.message),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (retryable) ...[
+                    SkyLink(label: 'Try again', weight: FontWeight.w700, onTap: cubit.retry),
+                    const SizedBox(width: 18),
+                  ],
+                  SkyLink(label: 'Dismiss', onTap: cubit.clearError),
+                ],
+              ),
+            ],
+          );
+        } else {
+          child = const SizedBox.shrink();
+        }
+        return AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          child: Padding(
+            padding: EdgeInsets.only(bottom: state.isUploading || error != null ? 14 : 0),
+            child: child,
           ),
         );
       },

@@ -21,6 +21,12 @@ abstract final class ApiEndpoints {
   // Users.
   static const String me = '/users/me'; // GET, PATCH: working
   static const String myPassword = '/users/me/password'; // PATCH: 501
+  static const String mySessions = '/users/me/sessions'; // 501
+  // Profile photo (DAW-69, not on the backend yet). PUT multipart/form-data,
+  // one file in the field `photo` (JPG, PNG or WebP, up to 5 MB).
+  // Answers `{ message, data: { user } }` with `user.photoUrl` set.
+  static const String myPhoto = '/users/me/photo';
+  static const String profilePhotoField = 'photo';
   // Sessions (DAW-36): 501 on main. GET lists active sessions; DELETE
   // /users/me/sessions/:id signs one out. "Sign out all other devices" calls
   // the DELETE once for each other session.
