@@ -10,7 +10,7 @@ import '../../../memories/domain/entities/memory.dart';
 class MemoryPhoto {
   const MemoryPhoto({required this.url, required this.date, required this.memoryId, required this.memoryTitle});
 
-  /// A photo URL from the backend (`media[].url`, DAW-34), or an asset path
+  /// A photo URL from the backend (`media[].secureUrl`), or an asset path
   /// in mock mode.
   final String url;
 

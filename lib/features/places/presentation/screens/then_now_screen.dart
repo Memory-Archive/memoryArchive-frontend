@@ -22,8 +22,9 @@ import '../widgets/memory_photo_picker_sheet.dart';
 /// warmed with sepia. The dates are the memories' dates.
 ///
 /// It opens with the oldest and the newest photo here; "Change" picks
-/// another from the place's memories (`GET /memories?placeId=`). Real photo
-/// URLs need DAW-34 (`media[].url`); mock mode uses sample photos.
+/// another from the place's memories (`GET /memories?placeId=`). The photos
+/// are the memories' uploaded photos (`media[].secureUrl`); mock mode uses
+/// sample photos.
 ///
 /// Comparisons are only shown, not saved: `POST /media-comparisons`
 /// answers 501 for now.

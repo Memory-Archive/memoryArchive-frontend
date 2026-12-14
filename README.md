@@ -30,7 +30,7 @@ already matches them: `api/memories` (list memories) and `api/saved-places`.
 | Place details | Address, coordinates, note, memories here, Add a memory here, Then & Now, ☆ | `GET /saved-places/:id`, `GET /memories?placeId=` | ⏳ 501 |
 | Add place | Name, address, **Use current** location, status, note | `POST /places` ✅ then `POST /saved-places` ⏳ | partly |
 | Edit place | Status and note; Delete place | `PATCH /saved-places/:id`, `DELETE` | ⏳ 501 |
-| Then & Now | Two photos from the memories at the place (oldest and newest first, Change to pick others); dates are the memories' dates. Shown only, not saved | `GET /memories?placeId=`; `/media-comparisons` not called | ⏳ needs DAW-34 photo URLs |
+| Then & Now | Two photos from the memories at the place (oldest and newest first, Change to pick others); dates are the memories' dates. Shown only, not saved | `GET /memories?placeId=`; `/media-comparisons` not called | ✅ (comparisons not saved) |
 | Profile | Name, @username, bio, memories · places · years, Favourites / Drafts tiles, memory grid | `GET /users/me` ✅, totals from `/memories` and `/saved-places` | partly |
 | Edit profile | Display name, username (409 "taken" shown under the field), bio with counter | `PATCH /users/me` | ✅ working |
 | Profile photo (DAW-133) | Camera button on Edit profile: gallery or camera, instant preview, upload progress ring, error + Try again; photo shows on Profile | `PUT /users/me/photo` (multipart, field `photo`) | ⏳ DAW-69 (shows "coming soon" until it's merged) |
@@ -217,7 +217,7 @@ done:
 5b. **Sessions** (DAW-36): `GET /users/me/sessions` and `DELETE /users/me/sessions/:id` answer 501. The app reads `id`, `deviceName`, `userAgent`, `ipAddress`, `createdAt`, optional `lastActiveAt` and `isCurrent`. Without `isCurrent` it finds this device from the access token's `sid`. "Sign out all other devices" calls the DELETE once per other session (no bulk route needed). Rate limiting on `/auth/login` and `/auth/signup` should answer 429 with `Retry-After`.
 6. **On This Day** (`GET /memories/on-this-day`): planned route. The app
    doesn't call it yet; see `getOnThisDay()` in the memories repository.
-7. **Then & Now** (`/media-comparisons`): 501, so comparisons are shown but not saved. Real photos need DAW-34 (`media[].url`).
+7. **Then & Now** (`/media-comparisons`): 501, so comparisons are shown but not saved.
 8. **Profile photos:** there's no column for them yet.
 
 ## Kept on the phone only (no database change)
