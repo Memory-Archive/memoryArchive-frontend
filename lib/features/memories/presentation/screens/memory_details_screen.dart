@@ -15,6 +15,7 @@ import '../../../../core/sky/sky_page.dart';
 import '../../../../core/sky/sky_scene.dart';
 import '../../../../core/sky/sky_theme.dart';
 import '../../../../core/sky/sky_widgets.dart';
+import '../../../places/domain/entities/then_now_pair.dart';
 import '../../../places/domain/repositories/places_repository.dart';
 import '../../domain/entities/memory.dart';
 import '../../domain/repositories/memories_repository.dart';
@@ -90,6 +91,10 @@ class _DetailsState extends State<_Details> {
   double _ign = 0;
   int _front = 0;
 
+  /// True once the place's memories make a Then & Now (two memories with
+  /// photos from different days). The card stays hidden until then.
+  bool _hasThenNow = false;
+
   static const double _cy = 245;
 
   List<String?> get _photos {
@@ -102,6 +107,7 @@ class _DetailsState extends State<_Details> {
   void initState() {
     super.initState();
     _ign = widget.memory.isFavourite ? 1 : 0;
+    _checkThenNow();
     _sky.hints([
       GhostHint(GhostKind.drag, [() => _sky.at(110, 250), () => _sky.at(290, 250)], label: 'spin', when: () => _photos.length > 1),
     ], max: 3);
@@ -211,6 +217,19 @@ class _DetailsState extends State<_Details> {
         final a = t * .8 + i * 1.047;
         drawStar(canvas, cx + math.cos(a) * 150 * u, cy + math.sin(a) * 40 * u - 120 * u, 1.6, .9, sprite: StarSprite.gold);
       }
+    }
+  }
+
+  /// Loads the memories at this memory's place to see if they make a Then &
+  /// Now, so the card only shows when tapping it would show one.
+  Future<void> _checkThenNow() async {
+    final placeId = widget.memory.placeId;
+    if (placeId == null) return;
+    final result = await getIt<MemoriesRepository>().getPage(limit: 50, placeId: placeId);
+    if (!mounted) return;
+    if (result case ApiSuccess(data: final page)) {
+      final has = ThenNowPair.find(page.items, placeId: placeId) != null;
+      if (has != _hasThenNow) setState(() => _hasThenNow = has);
     }
   }
 
@@ -370,7 +389,7 @@ class _DetailsState extends State<_Details> {
                   const SizedBox(height: 16),
                   Text(memory.description!, style: Sky.body2(size: 15, height: 1.55, color: tokens.body)),
                 ],
-                if (memory.placeId != null) ...[
+                if (memory.placeId != null && _hasThenNow) ...[
                   const SizedBox(height: 16),
                   GlassCard(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -384,7 +403,7 @@ class _DetailsState extends State<_Details> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('Then & now', style: Sky.body2(size: 15, weight: FontWeight.w700, color: tokens.fg)),
-                              Text('Same spot, years apart', style: Sky.body2(size: 13, color: tokens.muted)),
+                              Text('Same spot, then and now', style: Sky.body2(size: 13, color: tokens.muted)),
                             ],
                           ),
                         ),

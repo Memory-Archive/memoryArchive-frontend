@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -16,8 +17,9 @@ import '../../../../core/sky/sky_widgets.dart';
 import '../../../memories/data/local/memory_drafts_store.dart';
 
 /// Drafts: "Stars waiting to be lit". Each unsaved memory is a dim star.
-/// Hold one to warm it until it glows, then Finish it. Flick one down to let
-/// it go (with a few seconds to undo). Kept on this phone only.
+/// Tap one to see it (Finish or Delete), or hold it to warm it until it
+/// glows. Flick one down to let it go. Deleting always gives a few seconds
+/// to undo. Kept on this phone only.
 class DraftsScreen extends StatefulWidget {
   const DraftsScreen({super.key});
 
@@ -48,6 +50,14 @@ class _DraftsScreenState extends State<DraftsScreen> {
   final List<_Star> _stars = [];
   _Star? _held, _sel;
   Offset? _last;
+
+  // Tap or flick: where the finger went down, when, and how fast it moved.
+  Offset? _downAt;
+  Duration _downTime = Duration.zero;
+  VelocityTracker? _tracker;
+
+  /// A flick faster than this (logical px per second, downwards) lets go.
+  static const double _flickSpeed = 700;
   String? _hint;
   String? _pendingId;
   Timer? _pendingTimer;
@@ -70,7 +80,7 @@ class _DraftsScreenState extends State<DraftsScreen> {
           final p = _lastAlive()?.pos;
           return p == null ? null : p + Offset(0, 240 * _sky.s);
         },
-      ], label: 'let go', when: () => _alive.length > 1),
+      ], label: 'let go', when: () => _alive.isNotEmpty),
     ], max: 5);
   }
 
@@ -129,24 +139,44 @@ class _DraftsScreenState extends State<DraftsScreen> {
       ..drag = true
       ..v = Offset.zero;
     _last = e.position;
+    _downAt = e.position;
+    _downTime = e.timeStamp;
+    _tracker = VelocityTracker.withKind(e.kind)..addPosition(e.timeStamp, e.position);
   }
 
   void _move(PointerMoveEvent e) {
     final s = _held, last = _last;
     if (s == null || last == null) return;
+    _tracker?.addPosition(e.timeStamp, e.position);
     s
       ..v = e.position - last
       ..pos = e.position;
     _last = e.position;
   }
 
-  void _up() {
+  void _up(PointerEvent e) {
     final s = _held;
     if (s == null) return;
     s.drag = false;
     _held = null;
-    final bottom = _sky.at(0, 700).dy;
-    if (s.v.dy > 9 || (s.pos?.dy ?? 0) > bottom) _letGo(s);
+    // Speed over the last few moves, not just the last one: one move on a
+    // 120 Hz screen is only a few pixels, so the old check rarely fired.
+    final speed = e is PointerUpEvent ? (_tracker?.getVelocity().pixelsPerSecond.dy ?? 0) : 0.0;
+    final tap = e is PointerUpEvent &&
+        _downAt != null &&
+        (e.position - _downAt!).distance < 12 &&
+        e.timeStamp - _downTime < const Duration(milliseconds: 300);
+    _tracker = null;
+    _downAt = null;
+    final bottom = _sky.at(0, 680).dy;
+    if (speed > _flickSpeed || (s.pos?.dy ?? 0) > bottom) {
+      _letGo(s);
+    } else if (tap) {
+      setState(() {
+        _sel = s;
+        _hint = null;
+      });
+    }
   }
 
   void _letGo(_Star s) {
@@ -278,8 +308,8 @@ class _DraftsScreenState extends State<DraftsScreen> {
               behavior: HitTestBehavior.opaque,
               onPointerDown: _down,
               onPointerMove: _move,
-              onPointerUp: (_) => _up(),
-              onPointerCancel: (_) => _up(),
+              onPointerUp: _up,
+              onPointerCancel: _up,
             ),
           ),
           Positioned(
@@ -361,7 +391,13 @@ class _DraftsScreenState extends State<DraftsScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
+                      GhostButton(
+                        label: 'Delete',
+                        height: 44,
+                        onPressed: () => _letGo(sel),
+                      ),
+                      const SizedBox(width: 8),
                       SkyButton(
                         label: 'Finish',
                         expand: false,
