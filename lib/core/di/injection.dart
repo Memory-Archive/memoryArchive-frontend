@@ -34,6 +34,7 @@ import '../../features/sessions/domain/repositories/sessions_repository.dart';
 import '../../features/settings/presentation/cubit/settings_cubit.dart';
 import '../../features/splash/presentation/cubit/splash_cubit.dart';
 import '../constants/env.dart';
+import '../map/map_start_location.dart';
 import '../networking/dio_factory.dart';
 import '../preferences/privacy_preferences.dart';
 import '../preferences/theme_controller.dart';
@@ -113,10 +114,12 @@ void _registerPlaces() {
 
 void _registerMap() {
   getIt
+    // Shared with the location picker (DAW-50): where a map opens.
+    ..registerLazySingleton<MapStartLocation>(() => MapStartLocation())
     ..registerLazySingleton<MapRepository>(
       () => MapRepositoryImpl(getIt<PlacesRepository>(), getIt<MemoriesRepository>()),
     )
-    ..registerFactory<MapCubit>(() => MapCubit(getIt<MapRepository>()));
+    ..registerFactory<MapCubit>(() => MapCubit(getIt<MapRepository>(), getIt<MapStartLocation>()));
 }
 
 void _registerProfile() {
