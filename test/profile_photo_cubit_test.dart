@@ -38,6 +38,9 @@ class _FakeProfileRepository implements ProfileRepository {
   @override
   Future<ApiResult<bool>> changePassword({required String currentPassword, required String newPassword}) =>
       throw UnimplementedError();
+
+  @override
+  Future<ApiResult<bool>> deleteAccount({required String password}) => throw UnimplementedError();
 }
 
 class _FakePicker extends PhotoPicker {

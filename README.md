@@ -43,7 +43,7 @@ in [mock mode](#mock-mode).
 | Create account | A strong password draws a constellation; fields checked as you type; logs in afterwards | `POST /auth/signup` | ✅ |
 | Forgot password | Sends the reset email ("a comet to your inbox") | `POST /auth/forgot-password` | ✅ |
 | Reset password | Opened by the link in the email (`/reset-password?token=...`) | `POST /auth/reset-password` | ✅ |
-| Home (sky) | Every memory is a star, grouped by place into constellations. Drag to fly, pinch to zoom, tap a place to fly inside it, **hold** anywhere to start a new memory or place. Drafts banner, "On this day" card, Then & Now card | `GET /memories?limit=100` | ✅ |
+| Home (sky) | Every memory is a star, grouped by place into constellations. Drag to fly, pinch to zoom, tap a place to fly inside it, **hold** anywhere to start a new memory or place. Drafts banner, "On this day" card (memories from today's date in earlier years), Then & Now card | `GET /memories?limit=100`, `GET /memories/on-this-day?date=` | ✅ |
 | Timeline | Fly back through the years; year rail to jump; loads 20 at a time | `GET /memories?page=&limit=20` | ✅ |
 | New memory | Up to 10 photos (gallery or camera), drag one in to make it the cover, **✦ Fill in from photo** reads the date and place from the photo, auto-saved draft, then **throw** the card into the sky to save | `POST /memories`, `POST /memories/:id/media`, `GET /places?lat&lng` | ✅ |
 | Memory details | Photos spin like cards, date, place, note, tags, ☆ favourite. Shows a Then & Now card only when the place has one | `GET /memories/:id`, `POST`/`DELETE /memories/:id/favourite` | ✅ |
@@ -56,7 +56,7 @@ in [mock mode](#mock-mode).
 | Profile | Your galaxy of memories (drag to spin), photo or initials, name, counters (memories · places · years), Favourites, Drafts, Edit profile | `GET /users/me`, `/memories`, `/saved-places` | ✅ |
 | Edit profile | Display name, username (409 "taken" under the field), bio with counter, profile photo (gallery or camera, upload progress) | `PATCH /users/me`, `PUT /users/me/photo` | ✅ |
 | Favourites | Starred memories and places on a turning gold ring | `GET /memories?favourite=true`, `GET /saved-places?favourite=true` | ✅ |
-| Settings | Night / Day sky (dark / light), App lock, Privacy (default visibility for new memories), Account, Change password, Devices, Log out | `PATCH /users/me/password`, `POST /auth/logout` | ✅ |
+| Settings | Night / Day sky (dark / light), App lock, Privacy (default visibility for new memories), Account, Change password, Devices, **Delete account** (asks for your password, then clears this phone and logs out), Log out | `PATCH /users/me/password`, `DELETE /users/me`, `POST /auth/logout` | ✅ |
 | Devices | Where you're logged in; This device first; sign out one, or all other devices | `GET /users/me/sessions`, `DELETE /users/me/sessions/:id` | ✅ |
 | App lock | 4-digit PIN on this phone, asked on start and after 30 s in the background; **fingerprint / face** first if turned on, PIN pad as the fallback; "Forgot PIN?" logs out | none | |
 
@@ -230,6 +230,7 @@ last until the app restarts.
 | Forgot password with `soon@example.com` / `limit@example.com` | "Not available yet" (501) / "too many requests" (429) |
 | Reset password with token `expired`, `used` or `invalid` | The link doesn't work (400) |
 | Edit profile with username `taken` | "Username is already taken" under the field (409) |
+| Change password or Delete account with password `wrong` | "Your password is incorrect" under the field (401) |
 
 Sample data: memories *Corniche at sunset*, *Mum's birthday dinner*, *Last
 summer swim*, *Dahab with the cousins* and *Back at the Blue Hole*; places
@@ -279,23 +280,17 @@ The user is refreshed from `GET /users/me` whenever Profile opens.
 
 ## Still open
 
-1. **On this day (app side).** The backend has `GET /memories/on-this-day`
-   now, but the app doesn't call it yet: `getOnThisDay()` in
-   `lib/features/memories/data/repositories/memories_repository_impl.dart`
-   returns an empty list, so the Home "On this day" card only shows in mock
-   mode. Hook it up to the real route.
-2. **Backend routes still 501** (all semester 2, the app doesn't call them):
+1. **Backend routes still 501** (all semester 2, the app doesn't call them):
    friends, notifications, comments, reactions, collections and invitations,
    reminders, recommendations, media comparisons, activity logs.
-3. **AI.** Semantic memory search (the semester 1 AI feature) runs in its own
+2. **AI.** Semantic memory search (the semester 1 AI feature) runs in its own
    service, [`Memory-Archive/memoryArchive-ai`](https://github.com/Memory-Archive/memoryArchive-ai);
    the backend's `feature/ai-search` branch isn't merged yet. In this repo,
    `feat/DAW-88-ai-screens` (AI chat and place recommendations) isn't merged:
    those are planned for semester 2.
-4. **Then & Now isn't saved.** It's made again from the memories each time,
+3. **Then & Now isn't saved.** It's made again from the memories each time,
    so `/media-comparisons` isn't needed.
-5. **Small clean-up:** the comment next to `myPassword` in `api_endpoints.dart`
-   still says 501; the route works now.
+4. **Location picker on a map** (DAW-50, OpenStreetMap) isn't in the app yet.
 
 ## Kept on the phone only
 

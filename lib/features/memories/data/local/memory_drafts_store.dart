@@ -107,6 +107,12 @@ class MemoryDraftsStore extends ChangeNotifier {
     await _write();
   }
 
+  /// Removes every draft on this phone (after deleting the account).
+  Future<void> clear() async {
+    _drafts.clear();
+    await _write();
+  }
+
   List<MemoryDraft> _read() {
     final raw = _prefs.getString(StorageKeys.memoryDrafts);
     if (raw == null) return [];

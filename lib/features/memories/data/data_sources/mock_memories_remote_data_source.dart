@@ -97,6 +97,18 @@ class MockMemoriesRemoteDataSource implements MemoriesRemoteDataSource {
     );
   }
 
+  /// Same month and day as [date], in an earlier year, newest first, like the
+  /// backend. "Dahab with the cousins" is from this day 3 years ago.
+  @override
+  Future<List<MemoryDto>> getOnThisDay(String date) async {
+    await mockDelay(300);
+    final today = DateTime.parse(date);
+    return _memories
+        .where((m) => m.memoryDate.month == today.month && m.memoryDate.day == today.day && m.memoryDate.year < today.year)
+        .toList()
+      ..sort((a, b) => b.memoryDate.compareTo(a.memoryDate));
+  }
+
   @override
   Future<MemoryDto> getById(String id) async {
     await mockDelay(300);

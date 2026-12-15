@@ -9,7 +9,7 @@ import '../../../../core/validation/validators.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../profile/domain/repositories/profile_repository.dart';
 
-/// Change password (`PATCH /users/me/password`, 501 on the backend for now).
+/// Change password (`PATCH /users/me/password`).
 Future<void> showChangePasswordSheet(BuildContext context) => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

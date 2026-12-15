@@ -20,7 +20,7 @@ abstract final class ApiEndpoints {
 
   // Users.
   static const String me = '/users/me'; // GET, PATCH: working
-  static const String myPassword = '/users/me/password'; // PATCH: 501
+  static const String myPassword = '/users/me/password'; // PATCH: working
   // Profile photo (DAW-69, not on the backend yet). PUT multipart/form-data,
   // one file in the field `photo` (JPG, PNG or WebP, up to 5 MB).
   // Answers `{ message, data: { user } }` with `user.photoUrl` set.
@@ -37,6 +37,10 @@ abstract final class ApiEndpoints {
   // tagId, q, sort (newest | oldest).
   static const String memories = '/memories';
   static String memory(String id) => '/memories/$id';
+
+  /// Memories from this month and day in earlier years (`?date=YYYY-MM-DD`,
+  /// the phone's local today). Response: `{ date, items }`.
+  static const String memoriesOnThisDay = '/memories/on-this-day';
   // POST stars the memory, DELETE unstars it (owner only).
   static String memoryFavourite(String id) => '/memories/$id/favourite';
   // POST multipart/form-data: 1-10 images in the repeated `photo` field, plus

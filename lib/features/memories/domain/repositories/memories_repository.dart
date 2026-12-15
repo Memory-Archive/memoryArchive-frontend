@@ -16,8 +16,8 @@ abstract interface class MemoriesRepository {
   /// Newest memories for Home.
   Future<ApiResult<List<Memory>>> getRecent({int limit = 3});
 
-  /// Memories from this day in earlier years. The backend route is planned
-  /// (`GET /memories/on-this-day`), so this returns an empty list for now.
+  /// Memories from today's month and day in earlier years, newest first
+  /// (`GET /memories/on-this-day`). "Today" is the phone's local date.
   Future<ApiResult<List<Memory>>> getOnThisDay();
 
   /// `GET /memories/:memoryId`

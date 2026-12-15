@@ -16,6 +16,7 @@ import '../../../../core/sky/sky_theme.dart';
 import '../../../../core/sky/sky_widgets.dart';
 import '../cubit/settings_cubit.dart';
 import '../widgets/change_password_sheet.dart';
+import '../widgets/delete_account_sheet.dart';
 
 /// Settings: turn the sky between Night and Day (the moon becomes a sun),
 /// app lock (PIN, plus fingerprint / face), privacy, account, change
@@ -255,6 +256,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: 'Devices',
                   subtitle: "Where you're logged in · sign out other devices",
                   onTap: () => context.push(AppRoutes.devices),
+                ),
+                const SizedBox(height: 10),
+                _SettingRow(
+                  icon: Icons.delete_outline_rounded,
+                  title: 'Delete account',
+                  subtitle: 'Delete your account and everything in it',
+                  onTap: () => showDeleteAccountSheet(context),
                 ),
                 const SizedBox(height: 22),
                 Center(
