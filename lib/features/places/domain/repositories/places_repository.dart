@@ -1,3 +1,4 @@
+import '../../../../core/media/picked_photo.dart';
 import '../../../../core/networking/api_result.dart';
 import '../../../../core/networking/paged.dart';
 import '../entities/place.dart';
@@ -40,4 +41,13 @@ abstract interface class PlacesRepository {
 
   /// `DELETE /saved-places/:savedPlaceId`
   Future<ApiResult<bool>> removeSavedPlace(String id);
+
+  /// `PUT /saved-places/:savedPlaceId/cover` (multipart, field `cover`).
+  /// Replaces any earlier cover and returns the saved place with its new
+  /// `coverUrl`. [onProgress] gets 0 to 1 while the file is sent.
+  Future<ApiResult<SavedPlace>> uploadCover(
+    String savedPlaceId,
+    PickedPhoto photo, {
+    void Function(double progress)? onProgress,
+  });
 }

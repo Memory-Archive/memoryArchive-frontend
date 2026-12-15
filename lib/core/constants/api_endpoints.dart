@@ -55,9 +55,14 @@ abstract final class ApiEndpoints {
   static String place(String id) => '/places/$id'; // GET: working
 
   // The user's own list of places (status planned | visited, notes,
-  // isFavourite). 501 on main; built on the `api/saved-places` branch.
+  // isFavourite, coverUrl). Working on backend main; only the owner's own
+  // saved places are ever returned (anyone else's id is a 404).
   static const String savedPlaces = '/saved-places';
   static String savedPlace(String id) => '/saved-places/$id';
+  // PUT multipart/form-data with one image in the `cover` field (DAW-143):
+  // JPG, PNG, WebP, GIF or HEIC, up to 5 MB. Replaces any earlier cover.
+  static String savedPlaceCover(String id) => '/saved-places/$id/cover';
+  static const String savedPlaceCoverField = 'cover';
 
   // Then & Now comparisons. 501.
   static const String mediaComparisons = '/media-comparisons';

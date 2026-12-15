@@ -7,8 +7,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/networking/media_url.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/sky/ghost_finger.dart';
+import '../../../../core/sky/sky_images.dart';
 import '../../../../core/sky/sky_page.dart';
 import '../../../../core/sky/sky_scene.dart';
 import '../../../../core/sky/sky_theme.dart';
@@ -59,6 +61,7 @@ class _PlacesView extends StatefulWidget {
 
 class _PlacesViewState extends State<_PlacesView> {
   final _sky = SkyController();
+  final _images = SkyImages();
   final Map<String, _Cl> _cache = {};
   List<_Cl> _list = [];
   double _pos = 0, _vp = 0;
@@ -80,6 +83,7 @@ class _PlacesViewState extends State<_PlacesView> {
 
   @override
   void dispose() {
+    _images.dispose();
     _sky.dispose();
     super.dispose();
   }
@@ -174,6 +178,19 @@ class _PlacesViewState extends State<_PlacesView> {
         for (var k = 0; k < n; k++) {
           canvas.drawArc(Rect.fromCircle(center: Offset(x, y), radius: r), k * 9 / r, 3 / r, false, ring);
         }
+      }
+      // The place's cover photo (DAW-144) in the middle of its constellation.
+      // Square corners, like every photo. No cover: just the stars.
+      final cover = _images.image(resolveMediaUrl(c.place.coverUrl));
+      if (cover != null) {
+        final rect = Rect.fromCenter(center: Offset(x, y), width: 64 * s, height: 64 * s);
+        drawCover(canvas, cover, rect, paint: Paint()..color = Color.fromRGBO(255, 255, 255, a));
+        canvas.drawRect(
+            rect,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5
+              ..color = line.withValues(alpha: a * .8));
       }
       for (var j = 0; j < pts.length; j++) {
         final base = c.want ? .9 : (c.place.isFavourite ? 2.6 : 2.0);

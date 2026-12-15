@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/helpers/date_format.dart';
+import '../../../../core/networking/media_url.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/sky/ghost_finger.dart';
 import '../../../../core/sky/sky_images.dart';
@@ -92,7 +93,8 @@ class _FavouritesViewState extends State<_FavouritesView> {
             title: p.name,
             when: 'PLACE · ${p.status.label.toUpperCase()}',
             meta: p.place.address ?? 'A place',
-            image: null,
+            // The saved place's cover photo (DAW-144), if it has one.
+            image: resolveMediaUrl(p.coverUrl),
             place: true,
           ),
       ];

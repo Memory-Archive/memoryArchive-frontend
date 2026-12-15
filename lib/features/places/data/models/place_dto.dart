@@ -18,7 +18,8 @@ Place parsePlaceJson(Map<String, dynamic> json) {
 }
 
 /// `saved_places` row with its `place`: `id, placeId, notes, targetDate,
-/// status, isFavourite, createdAt, updatedAt, place {...}`.
+/// status, isFavourite, area, coverUrl, createdAt, updatedAt, place {...}`.
+/// `coverUrl` is null until a cover photo is uploaded.
 SavedPlace parseSavedPlaceJson(Map<String, dynamic> json) {
   final placeJson = json['place'];
   if (placeJson is! Map) throw DtoParsingException('SavedPlace: missing "place"');
@@ -30,7 +31,13 @@ SavedPlace parseSavedPlaceJson(Map<String, dynamic> json) {
     targetDate: readDate(json, const ['targetDate', 'target_date']),
     isFavourite: readBool(json, const ['isFavourite', 'is_favourite']),
     createdAt: readDate(json, const ['createdAt', 'created_at']),
+    coverUrl: _nonEmpty(readString(json, const ['coverUrl', 'cover_url'])),
   );
+}
+
+String? _nonEmpty(String? value) {
+  final trimmed = value?.trim();
+  return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
 }
 
 Paged<SavedPlace> parseSavedPlacePage(Object? data) =>

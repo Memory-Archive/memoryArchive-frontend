@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/media/picked_photo.dart';
 import '../../../../core/networking/json_helpers.dart';
 import '../../../../core/networking/paged.dart';
 import '../../domain/entities/place.dart';
@@ -30,6 +31,10 @@ abstract interface class PlacesRemoteDataSource {
   Future<SavedPlace> updateSavedPlace(String id, Map<String, dynamic> body);
 
   Future<void> deleteSavedPlace(String id);
+
+  /// `PUT /saved-places/:id/cover`, multipart, file in the field `cover`.
+  /// [onProgress] gets 0 to 1 while the file is sent.
+  Future<SavedPlace> uploadCover(String id, PickedPhoto photo, {void Function(double progress)? onProgress});
 }
 
 class PlacesRemoteDataSourceImpl implements PlacesRemoteDataSource {
@@ -100,4 +105,36 @@ class PlacesRemoteDataSourceImpl implements PlacesRemoteDataSource {
 
   @override
   Future<void> deleteSavedPlace(String id) => _dio.delete<dynamic>(ApiEndpoints.savedPlace(id));
+
+  /// Response: `{ message: "Cover photo updated", data: { savedPlace } }`.
+  @override
+  Future<SavedPlace> uploadCover(String id, PickedPhoto photo, {void Function(double progress)? onProgress}) async {
+    Future<Response<dynamic>> send() => _dio.put<dynamic>(
+          ApiEndpoints.savedPlaceCover(id),
+          // A new FormData each time: dio can't send the same one twice.
+          data: FormData.fromMap({
+            ApiEndpoints.savedPlaceCoverField: MultipartFile.fromBytes(
+              photo.bytes,
+              filename: photo.name,
+              contentType: DioMediaType.parse(photo.mimeType),
+            ),
+          }),
+          onSendProgress: (sent, total) {
+            if (onProgress != null && total > 0) onProgress((sent / total).clamp(0.0, 1.0));
+          },
+        );
+
+    Response<dynamic> response;
+    try {
+      response = await send();
+    } on DioException catch (exception) {
+      // When the access token has expired, AuthInterceptor refreshes it and
+      // repeats the request with the same, already-sent FormData, which dio
+      // refuses with a StateError. The new token is saved by then, so send
+      // the photo once more with a fresh form.
+      if (exception.error is! StateError) rethrow;
+      response = await send();
+    }
+    return parseSavedPlace(unwrapData(response.data));
+  }
 }

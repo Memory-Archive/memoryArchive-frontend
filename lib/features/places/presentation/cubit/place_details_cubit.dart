@@ -90,6 +90,14 @@ class PlaceDetailsCubit extends Cubit<PlaceDetailsState> {
     }
   }
 
+  /// The cover upload succeeded: show the new cover straight away, keeping
+  /// the memories already loaded.
+  void coverUpdated(SavedPlace updated) {
+    final current = state;
+    if (current is! PlaceDetailsLoaded || updated.id != savedPlaceId) return;
+    emit(current.copyWith(savedPlace: current.savedPlace.copyWith(coverUrl: updated.coverUrl)));
+  }
+
   Future<void> remove() async {
     final current = state;
     if (current is! PlaceDetailsLoaded) return;

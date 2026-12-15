@@ -92,6 +92,19 @@ class PhotoPicker {
     return file == null ? null : PickedPhoto.fromXFile(file);
   }
 
+  /// One photo for a saved place's cover (DAW-144), from the camera or the
+  /// gallery. Made smaller (longest side 2048 px, JPEG quality 85) so most
+  /// photos fit the backend's 5 MB limit; a cover needs no EXIF date or place.
+  Future<PickedPhoto?> pickCoverPhoto({required bool fromCamera}) async {
+    final file = await _picker.pickImage(
+      source: fromCamera ? ImageSource.camera : ImageSource.gallery,
+      maxWidth: 2048,
+      maxHeight: 2048,
+      imageQuality: 85,
+    );
+    return file == null ? null : PickedPhoto.fromXFile(file);
+  }
+
   /// One photo from the gallery (Then & Now, cover photos).
   Future<PickedPhoto?> pickOne() async {
     final file = await _picker.pickImage(source: ImageSource.gallery);
