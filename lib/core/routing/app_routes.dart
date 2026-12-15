@@ -28,6 +28,9 @@ abstract final class AppRoutes {
 
   // Places. `:placeId` is the saved place's id (`saved_places.id`).
   static const String addPlace = '/places/new';
+
+  /// Map of my places (the Places tab's map view).
+  static const String placesMap = '/places/map';
   static const String placeDetails = '/places/:placeId';
   static const String editPlace = '/places/:placeId/edit';
   static const String thenNow = '/places/:placeId/then-now';

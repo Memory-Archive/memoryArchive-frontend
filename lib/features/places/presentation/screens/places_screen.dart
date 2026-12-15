@@ -277,6 +277,15 @@ class _PlacesViewState extends State<_PlacesView> {
                           ),
                         ),
                         GhostButton.round(
+                          symbol: '◎',
+                          tooltip: 'Show on map',
+                          onPressed: () async {
+                            await context.push(AppRoutes.placesMap);
+                            cubit.load();
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        GhostButton.round(
                           symbol: '+',
                           tooltip: 'Add place',
                           onPressed: () async {

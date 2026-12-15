@@ -13,6 +13,9 @@ import '../../features/auth/presentation/cubit/login_cubit.dart';
 import '../../features/auth/presentation/cubit/register_cubit.dart';
 import '../../features/auth/presentation/cubit/reset_password_cubit.dart';
 import '../../features/home/presentation/cubit/home_cubit.dart';
+import '../../features/map/data/repositories/map_repository_impl.dart';
+import '../../features/map/domain/repositories/map_repository.dart';
+import '../../features/map/presentation/cubit/map_cubit.dart';
 import '../../features/memories/data/data_sources/memories_remote_data_source.dart';
 import '../../features/memories/data/data_sources/mock_memories_remote_data_source.dart';
 import '../../features/memories/data/local/memory_drafts_store.dart';
@@ -63,6 +66,7 @@ Future<void> configureDependencies() async {
   _registerAuth();
   _registerMemories();
   _registerPlaces();
+  _registerMap();
   _registerProfile();
   _registerSessions();
   _registerScreens();
@@ -105,6 +109,14 @@ void _registerPlaces() {
       () => Env.useMock ? MockPlacesRemoteDataSource() : PlacesRemoteDataSourceImpl(getIt<Dio>()),
     )
     ..registerLazySingleton<PlacesRepository>(() => PlacesRepositoryImpl(getIt<PlacesRemoteDataSource>()));
+}
+
+void _registerMap() {
+  getIt
+    ..registerLazySingleton<MapRepository>(
+      () => MapRepositoryImpl(getIt<PlacesRepository>(), getIt<MemoriesRepository>()),
+    )
+    ..registerFactory<MapCubit>(() => MapCubit(getIt<MapRepository>()));
 }
 
 void _registerProfile() {
