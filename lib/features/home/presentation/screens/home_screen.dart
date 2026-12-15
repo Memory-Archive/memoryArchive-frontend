@@ -692,6 +692,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   top: 74,
                   child: GhostButton(label: '← Whole sky', height: 40, onPressed: _flyOut),
                 ),
+              // Search your memories: opens the Timeline with the box focused.
+              if (!orbit)
+                Positioned(
+                  right: 18,
+                  top: 74,
+                  child: _SearchButton(onPressed: () => context.go(AppRoutes.timelineSearch)),
+                ),
               if (_toast != null)
                 Positioned(
                   left: 24,
@@ -1062,6 +1069,41 @@ class _ThenNowCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Round search button (top right): a [GhostButton.round] with the drawn
+/// search icon, since the fonts have no magnifier glyph.
+class _SearchButton extends StatelessWidget {
+  const _SearchButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SkyTokens.of(context);
+    return Tooltip(
+      message: 'Search your memories',
+      child: Semantics(
+        button: true,
+        label: 'Search your memories',
+        excludeSemantics: true,
+        child: GestureDetector(
+          onTap: onPressed,
+          child: Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: tokens.day ? const Color(0x99FFFFFF) : const Color(0x59060914),
+              shape: BoxShape.circle,
+              border: Border.all(color: tokens.day ? tokens.fieldBorder : const Color(0x596EF0C2)),
+            ),
+            child: SkyIconView(SkyIcon.search, color: tokens.fg, size: 20),
+          ),
         ),
       ),
     );

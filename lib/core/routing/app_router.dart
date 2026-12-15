@@ -177,7 +177,11 @@ class AppRouter {
     ),
     GoRoute(
       path: AppRoutes.timeline,
-      builder: (context, state) => const TimelineScreen(),
+      // `?search=1` opens it with the search box focused.
+      builder: (context, state) => TimelineScreen(
+        key: ValueKey(state.uri.toString()),
+        startSearch: state.uri.queryParameters['search'] == '1',
+      ),
     ),
     GoRoute(
       path: AppRoutes.places,

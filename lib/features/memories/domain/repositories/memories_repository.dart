@@ -2,6 +2,7 @@ import '../../../../core/media/picked_photo.dart';
 import '../../../../core/networking/api_result.dart';
 import '../../../../core/networking/paged.dart';
 import '../entities/memory.dart';
+import '../entities/memory_search_hit.dart';
 
 abstract interface class MemoriesRepository {
   /// `GET /memories` (the user's own memories, newest first by default).
@@ -19,6 +20,10 @@ abstract interface class MemoriesRepository {
   /// Memories from today's month and day in earlier years, newest first
   /// (`GET /memories/on-this-day`). "Today" is the phone's local date.
   Future<ApiResult<List<Memory>>> getOnThisDay();
+
+  /// Semantic search (`GET /memories/search`): memories that match [query] in
+  /// meaning, not just in words, best first. Optional date range.
+  Future<ApiResult<List<MemorySearchHit>>> search(String query, {DateTime? from, DateTime? to, int limit = 20});
 
   /// `GET /memories/:memoryId`
   Future<ApiResult<Memory>> getById(String id);

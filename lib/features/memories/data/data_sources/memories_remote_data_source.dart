@@ -23,6 +23,11 @@ abstract interface class MemoriesRemoteDataSource {
   /// user's memories from this month and day in earlier years, newest first.
   Future<List<MemoryDto>> getOnThisDay(String date);
 
+  /// `GET /memories/search`: the user's own memories closest in meaning to
+  /// [query], best first, each with its score. [from] / [to] are
+  /// `YYYY-MM-DD`.
+  Future<List<(MemoryDto, double?)>> search(String query, {String? from, String? to, int limit = 20});
+
   Future<MemoryDto> create(Map<String, dynamic> body);
 
   Future<MemoryDto> update(String id, Map<String, dynamic> body);
@@ -79,6 +84,15 @@ class MemoriesRemoteDataSourceImpl implements MemoriesRemoteDataSource {
   Future<List<MemoryDto>> getOnThisDay(String date) async {
     final response = await _dio.get<dynamic>(ApiEndpoints.memoriesOnThisDay, queryParameters: {'date': date});
     return parseMemoryPage(unwrapData(response.data)).items;
+  }
+
+  @override
+  Future<List<(MemoryDto, double?)>> search(String query, {String? from, String? to, int limit = 20}) async {
+    final response = await _dio.get<dynamic>(
+      ApiEndpoints.memoriesSearch,
+      queryParameters: {'q': query, 'from': ?from, 'to': ?to, 'limit': limit},
+    );
+    return parseMemorySearch(unwrapData(response.data));
   }
 
   @override

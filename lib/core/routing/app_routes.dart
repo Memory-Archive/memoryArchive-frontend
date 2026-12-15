@@ -17,6 +17,9 @@ abstract final class AppRoutes {
   // Logged in: main tabs.
   static const String home = '/home';
   static const String timeline = '/timeline';
+
+  /// The Timeline with its search box focused (Home's search button).
+  static const String timelineSearch = '/timeline?search=1';
   static const String places = '/places';
   static const String profile = '/profile';
 

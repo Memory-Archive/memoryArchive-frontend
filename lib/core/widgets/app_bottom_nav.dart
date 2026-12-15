@@ -130,7 +130,7 @@ class _Create extends StatelessWidget {
   }
 }
 
-enum SkyIcon { sky, timeline, plus, pin, person }
+enum SkyIcon { sky, timeline, plus, pin, person, search }
 
 /// The nav icons, drawn from the design's 24 × 24 SVG paths.
 class SkyIconView extends StatelessWidget {
@@ -200,6 +200,10 @@ class _IconPainter extends CustomPainter {
         canvas
           ..drawCircle(const Offset(12, 8), 4, p)
           ..drawArc(const Rect.fromLTWH(4, 13, 16, 16), 3.1416, 3.1416, false, p);
+      case SkyIcon.search:
+        canvas
+          ..drawCircle(const Offset(11, 11), 6, p)
+          ..drawLine(const Offset(15.5, 15.5), const Offset(20, 20), p);
     }
   }
 

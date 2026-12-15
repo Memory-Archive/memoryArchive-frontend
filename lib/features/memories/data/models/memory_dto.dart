@@ -148,4 +148,14 @@ Map<String, dynamic> memoryInputToJson(MemoryInput input) => {
 
 Paged<MemoryDto> parseMemoryPage(Object? data) => parsePaged(data, MemoryDto.fromJson, 'memories');
 
+/// Reads `GET /memories/search`: `{ items: [...] }` (no `meta`), each item a
+/// memory plus its `score`.
+List<(MemoryDto, double?)> parseMemorySearch(Object? data) {
+  final list = data is Map ? asJsonMap(data, 'search')['items'] : data;
+  return [
+    for (final item in asJsonList(list, 'search.items'))
+      (MemoryDto.fromJson(asJsonMap(item, 'search item')), readDouble(asJsonMap(item, 'search item'), const ['score'])),
+  ];
+}
+
 MemoryDto parseMemory(Object? data) => MemoryDto.fromJson(unwrapObject(data, 'memory', 'memory'));

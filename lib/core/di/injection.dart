@@ -3,6 +3,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/ai_recommendations/data/data_sources/ai_recommendations_remote_data_source.dart';
+import '../../features/ai_recommendations/data/data_sources/mock_ai_recommendations_remote_data_source.dart';
+import '../../features/ai_recommendations/data/repositories/ai_recommendations_repository_impl.dart';
+import '../../features/ai_recommendations/domain/repositories/ai_recommendations_repository.dart';
 import '../../features/auth/data/data_sources/auth_remote_data_source.dart';
 import '../../features/auth/data/data_sources/mock_auth_remote_data_source.dart';
 import '../../features/auth/data/models/user_dto.dart';
@@ -69,6 +73,7 @@ Future<void> configureDependencies() async {
   _registerMap();
   _registerProfile();
   _registerSessions();
+  _registerRecommendations();
   _registerScreens();
 
   getIt.registerSingleton<AppRouter>(AppRouter(getIt<SessionManager>(), getIt<AppLockService>()));
@@ -138,6 +143,19 @@ void _registerSessions() {
     )
     ..registerLazySingleton<SessionsRepository>(
       () => SessionsRepositoryImpl(getIt<SessionsRemoteDataSource>(), getIt<TokenStorage>()),
+    );
+}
+
+/// Place picks from the AI service (DAW-88), shown on Places under "For you".
+void _registerRecommendations() {
+  getIt
+    ..registerLazySingleton<AiRecommendationsRemoteDataSource>(
+      () => Env.useMock
+          ? MockAiRecommendationsRemoteDataSource(getIt<PlacesRemoteDataSource>())
+          : AiRecommendationsRemoteDataSourceImpl(getIt<Dio>()),
+    )
+    ..registerLazySingleton<AiRecommendationsRepository>(
+      () => AiRecommendationsRepositoryImpl(getIt<AiRecommendationsRemoteDataSource>(), getIt<PlacesRepository>()),
     );
 }
 

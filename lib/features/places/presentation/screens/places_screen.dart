@@ -16,6 +16,9 @@ import '../../../../core/sky/sky_scene.dart';
 import '../../../../core/sky/sky_theme.dart';
 import '../../../../core/sky/sky_widgets.dart';
 import '../../../../core/widgets/app_bottom_nav.dart';
+import '../../../ai_recommendations/domain/repositories/ai_recommendations_repository.dart';
+import '../../../ai_recommendations/presentation/cubit/suggestions_cubit.dart';
+import '../../../ai_recommendations/presentation/widgets/stars_to_light_next.dart';
 import '../../domain/entities/place.dart';
 import '../../domain/repositories/places_repository.dart';
 import '../cubit/places_cubit.dart';
@@ -24,13 +27,18 @@ import '../cubit/places_cubit.dart';
 /// sideways to move between them; tap the one in front to enter it. Places
 /// on the wish list are dim seed stars in a dashed ring. Search jumps to
 /// the first match; All / Visited / Want to go filter the carousel.
+/// "✦ For you" shows "Stars to light next": places the AI picked
+/// (`GET /recommendations`), loaded the first time the chip is tapped.
 class PlacesScreen extends StatelessWidget {
   const PlacesScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => PlacesCubit(getIt<PlacesRepository>())..load(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => PlacesCubit(getIt<PlacesRepository>())..load()),
+        BlocProvider(create: (_) => SuggestionsCubit(getIt<AiRecommendationsRepository>())..load()),
+      ],
       child: const _PlacesView(),
     );
   }
@@ -70,6 +78,9 @@ class _PlacesViewState extends State<_PlacesView> {
   int? _target;
   int _cur = -1;
   String _query = '';
+
+  /// "✦ For you" is on: the picks row replaces the place's name and button.
+  bool _forYou = false;
 
   static const double _cy = 400;
 
@@ -328,11 +339,21 @@ class _PlacesViewState extends State<_PlacesView> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
+                        SkyChip(
+                          '✦ For you',
+                          selected: _forYou,
+                          highlight: true,
+                          onTap: () {
+                            setState(() => _forYou = !_forYou);
+                            _sky.burst(_sky.at(Sky.designWidth / 2, _cy), 30, speed: 4);
+                          },
+                        ),
                         for (final filter in PlacesFilter.values)
                           SkyChip(
                             state.status == PlacesStatus.loaded ? '${_label(filter)} · ${state.count(filter)}' : _label(filter),
-                            selected: state.filter == filter,
+                            selected: !_forYou && state.filter == filter,
                             onTap: () {
+                              setState(() => _forYou = false);
                               cubit.setFilter(filter);
                               _sky.burst(_sky.at(Sky.designWidth / 2, _cy), 30, speed: 4);
                             },
@@ -342,6 +363,21 @@ class _PlacesViewState extends State<_PlacesView> {
                   ],
                 ),
               ),
+              if (_forYou)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: h * 560 / Sky.designHeight - top,
+                  child: Rise(
+                    child: StarsToLightNext(
+                      onSaved: () {
+                        cubit.setFilter(PlacesFilter.all);
+                        cubit.load();
+                      },
+                    ),
+                  ),
+                ),
+              if (!_forYou)
               Positioned(
                 left: 22,
                 right: 22,
