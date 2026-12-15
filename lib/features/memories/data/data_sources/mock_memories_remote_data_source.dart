@@ -1,5 +1,6 @@
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/asset_paths.dart';
+import '../../../../core/media/picked_photo.dart';
 import '../../../../core/networking/mock_http_error.dart';
 import '../../../../core/networking/paged.dart';
 import '../models/memory_dto.dart';
@@ -56,6 +57,19 @@ class MockMemoriesRemoteDataSource implements MemoriesRemoteDataSource {
       photoCount: 4,
       isFavourite: true,
     ),
+    // A second Blue Hole memory, so Then & Now (DAW-53) has photos years apart.
+    MemoryDto(
+      id: 'mock-memory-5',
+      title: 'Back at the Blue Hole',
+      memoryDate: DateTime(_now.year, _now.month, _now.day).subtract(const Duration(days: 120)),
+      description: 'Same rock, same water. We counted the years on the drive down.',
+      placeId: 'mock-place-1',
+      placeName: 'Blue Hole',
+      placeAddress: 'Dahab, South Sinai',
+      coverUrl: AssetPaths.sampleMemory2,
+      photoUrls: const [AssetPaths.sampleMemory2],
+      photoCount: 1,
+    ),
   ];
 
   @override
@@ -81,6 +95,18 @@ class MockMemoriesRemoteDataSource implements MemoriesRemoteDataSource {
       totalPages: (sorted.length / limit).ceil(),
       total: sorted.length,
     );
+  }
+
+  /// Same month and day as [date], in an earlier year, newest first, like the
+  /// backend. "Dahab with the cousins" is from this day 3 years ago.
+  @override
+  Future<List<MemoryDto>> getOnThisDay(String date) async {
+    await mockDelay(300);
+    final today = DateTime.parse(date);
+    return _memories
+        .where((m) => m.memoryDate.month == today.month && m.memoryDate.day == today.day && m.memoryDate.year < today.year)
+        .toList()
+      ..sort((a, b) => b.memoryDate.compareTo(a.memoryDate));
   }
 
   @override
@@ -150,6 +176,21 @@ class MockMemoriesRemoteDataSource implements MemoriesRemoteDataSource {
       'placeId': body['placeId'],
       'placeName': body['placeId'] == old?.placeId ? old?.placeName : null,
       'isFavourite': old?.isFavourite ?? false,
+      'visibility': body['visibility'] ?? old?.visibility ?? 'private',
     });
   }
+
+  /// Mock mode has nowhere to store files: it accepts the photos and keeps
+  /// the memory's sample pictures.
+  @override
+  Future<int> uploadPhotos(String memoryId, List<PickedPhoto> photos, {bool firstIsCover = false}) async {
+    await mockDelay(400);
+    return photos.length;
+  }
+
+  @override
+  Future<void> deletePhoto(String mediaId) => mockDelay(200);
+
+  @override
+  Future<void> setCoverPhoto(String mediaId) => mockDelay(200);
 }

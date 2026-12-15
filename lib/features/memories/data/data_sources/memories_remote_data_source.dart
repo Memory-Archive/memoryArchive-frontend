@@ -1,13 +1,13 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/media/picked_photo.dart';
 import '../../../../core/networking/json_helpers.dart';
 import '../../../../core/networking/paged.dart';
 import '../models/memory_dto.dart';
 
-/// The backend's memory routes. On `main` they answer 501 for now (the list
-/// is built on the `api/memories` branch); the repository turns 501 into a
-/// "coming soon" state.
+/// The backend's memory routes. A 501 (route not built) becomes a "coming
+/// soon" state in the repository.
 abstract interface class MemoriesRemoteDataSource {
   Future<Paged<MemoryDto>> getPage({
     required int page,
@@ -19,6 +19,10 @@ abstract interface class MemoriesRemoteDataSource {
 
   Future<MemoryDto> getById(String id);
 
+  /// `GET /memories/on-this-day?date=` with [date] as `YYYY-MM-DD`: the
+  /// user's memories from this month and day in earlier years, newest first.
+  Future<List<MemoryDto>> getOnThisDay(String date);
+
   Future<MemoryDto> create(Map<String, dynamic> body);
 
   Future<MemoryDto> update(String id, Map<String, dynamic> body);
@@ -26,6 +30,16 @@ abstract interface class MemoriesRemoteDataSource {
   Future<void> delete(String id);
 
   Future<void> setFavourite(String id, bool isFavourite);
+
+  /// Uploads [photos] to a saved memory, in order. With [firstIsCover] the
+  /// first photo becomes the memory's cover. Returns how many were saved.
+  Future<int> uploadPhotos(String memoryId, List<PickedPhoto> photos, {bool firstIsCover = false});
+
+  /// `DELETE /media/:mediaId`: removes one saved photo.
+  Future<void> deletePhoto(String mediaId);
+
+  /// `PUT /media/:mediaId/cover`: makes a saved photo the memory's cover.
+  Future<void> setCoverPhoto(String mediaId);
 }
 
 class MemoriesRemoteDataSourceImpl implements MemoriesRemoteDataSource {
@@ -62,6 +76,12 @@ class MemoriesRemoteDataSourceImpl implements MemoriesRemoteDataSource {
   }
 
   @override
+  Future<List<MemoryDto>> getOnThisDay(String date) async {
+    final response = await _dio.get<dynamic>(ApiEndpoints.memoriesOnThisDay, queryParameters: {'date': date});
+    return parseMemoryPage(unwrapData(response.data)).items;
+  }
+
+  @override
   Future<MemoryDto> create(Map<String, dynamic> body) async {
     final response = await _dio.post<dynamic>(ApiEndpoints.memories, data: body);
     return parseMemory(unwrapData(response.data));
@@ -77,6 +97,31 @@ class MemoriesRemoteDataSourceImpl implements MemoriesRemoteDataSource {
   Future<void> delete(String id) => _dio.delete<dynamic>(ApiEndpoints.memory(id));
 
   @override
-  Future<void> setFavourite(String id, bool isFavourite) =>
-      _dio.patch<dynamic>(ApiEndpoints.memory(id), data: {'isFavourite': isFavourite});
+  Future<void> setFavourite(String id, bool isFavourite) => isFavourite
+      ? _dio.post<dynamic>(ApiEndpoints.memoryFavourite(id))
+      : _dio.delete<dynamic>(ApiEndpoints.memoryFavourite(id));
+
+  @override
+  Future<int> uploadPhotos(String memoryId, List<PickedPhoto> photos, {bool firstIsCover = false}) async {
+    final form = FormData();
+    for (final photo in photos) {
+      form.files.add(MapEntry(
+        'photo',
+        MultipartFile.fromBytes(
+          photo.bytes,
+          filename: photo.name,
+          contentType: DioMediaType.parse(photo.mimeType),
+        ),
+      ));
+    }
+    if (firstIsCover) form.fields.add(const MapEntry('isCover', 'true'));
+    await _dio.post<dynamic>(ApiEndpoints.memoryMedia(memoryId), data: form);
+    return photos.length;
+  }
+
+  @override
+  Future<void> deletePhoto(String mediaId) => _dio.delete<dynamic>(ApiEndpoints.media(mediaId));
+
+  @override
+  Future<void> setCoverPhoto(String mediaId) => _dio.put<dynamic>(ApiEndpoints.mediaCover(mediaId));
 }

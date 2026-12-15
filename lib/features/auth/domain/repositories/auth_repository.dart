@@ -17,9 +17,19 @@ abstract interface class AuthRepository {
     required String password,
   });
 
-  /// `POST /auth/forgot-password`. The backend returns 501 until password
-  /// reset is built (next semester); the failure's `isNotImplemented` is true.
+  /// `POST /auth/forgot-password`. Succeeds the same way whether or not the
+  /// email has an account. A backend without password reset answers 501;
+  /// the failure's `isNotImplemented` is true.
   Future<ApiResult<bool>> forgotPassword(String email);
+
+  /// `POST /auth/reset-password`. Doesn't log in: the backend returns no
+  /// tokens and signs the account out on every device, so a logged-in
+  /// session on this device ends too.
+  ///
+  /// When the link can't be used (expired, already used, replaced by a newer
+  /// one, or unknown), the failure has a field error under `token`. The
+  /// backend uses one message for all of these, so they can't be told apart.
+  Future<ApiResult<bool>> resetPassword({required String token, required String password});
 
   /// Called once by the splash screen. If a refresh token is saved,
   /// `POST /auth/refresh` gets new tokens and the user goes straight to Home.

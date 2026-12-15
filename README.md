@@ -1,50 +1,75 @@
-# Dawenha: Flutter app (semester 1)
+# Layaly: Flutter app
 
-The Flutter client for Dawenha. It talks to the Express backend
-(`Memory-Archive/memoryArchive-backend`, folder `backend-express-ts`).
+The Flutter app for **Layaly** (ليالي), our graduation project (formerly
+Dawenha / Memories Archive). Every memory is a star and every place is a
+constellation: you save places, make memories there with photos, a note, a
+date and a place, and fly through them as a living night sky.
 
-Every screen in the "Dawenha — App Screens" designs is built. Each screen calls
-the real backend route for its data. Where the backend route isn't finished
-yet (it answers **501**), the screen shows a "coming soon" note instead of an
-error. It starts working on its own once the backend team finishes that route.
+The app talks to the Express backend in
+[`Memory-Archive/memoryArchive-backend`](https://github.com/Memory-Archive/memoryArchive-backend)
+(folder `backend-express-ts`). The design it follows is the interactive
+prototype in [`Memory-Archive/ui-designs`](https://github.com/Memory-Archive/ui-designs).
 
-Checked against the backend's `main` branch at **`3b8ad19`** (merge of PR #8,
-`api/user`, 27 Nov 2026). Two unmerged branches were also read, so the app
-already matches them: `api/memories` (list memories) and `api/saved-places`.
+
+**Contents:** [Quick start](#quick-start) · [Screens](#screens) ·
+[First-time setup](#first-time-setup) · [Running against the real backend](#running-against-the-real-backend) ·
+[Platform settings](#platform-settings-one-time) · [Mock mode](#mock-mode) ·
+[Staying logged in](#staying-logged-in) · [Backend contract](#backend-contract) ·
+[Still open](#still-open) · [Kept on the phone only](#kept-on-the-phone-only) ·
+[The sky design](#the-sky-design) · [Folder structure](#folder-structure) ·
+[Rules](#rules) · [Git workflow](#git-workflow)
+
+## Quick start
+
+```bash
+flutter create . --project-name dawenha --platforms=android,ios,web   # once
+flutter pub get
+flutter run --dart-define=USE_MOCK=true    # fake data, no backend needed
+```
+
+Then do the [platform settings](#platform-settings-one-time) once, and see
+[Running against the real backend](#running-against-the-real-backend).
 
 ## Screens
 
-| Screen | What works | Backend route | Backend status on `main` |
+✅ means the backend route is implemented on `main`. Every screen also works
+in [mock mode](#mock-mode).
+
+| Screen | What it does | Backend route | Backend |
 | --- | --- | --- | --- |
-| Splash | Checks the saved login and opens Home if you're still logged in | `POST /auth/refresh` | ✅ working |
-| Onboarding | 3 swipeable pages, first launch only | none | |
-| Log in / Create account | Fields checked as you type; create account logs in afterwards | `POST /auth/login`, `/auth/signup` | ✅ working |
-| Forgot password | Sends the request; shows "not available yet" on 501 | `POST /auth/forgot-password` | ⏳ 501 |
-| Home | Greeting, unfinished-drafts banner, recent memories | `GET /memories?limit=3` | ⏳ 501 (built on `api/memories`) |
-| Timeline | Memories grouped by month, year chips, loads 20 at a time as you scroll | `GET /memories?page=&limit=` | ⏳ 501 (built on `api/memories`) |
-| New memory | Empty state, up to 10 photos (gallery or camera), cover, **reads date and place from the photo**, place picker, auto-saved draft | `POST /memories`, `GET /places?lat&lng` | ⏳ 501 / ✅ |
-| Memory details | Photo pager, date and time, place, note, tags, ☆ favourite | `GET /memories/:id`, `PATCH` | ⏳ 501 |
-| Edit memory | Same form, filled in; Delete | `PATCH /memories/:id`, `DELETE` | ⏳ 501 |
-| Drafts | Kept **on the phone only**; Continue / Delete draft | none (shared preferences) | |
-| Places | Search, All / Visited / Want to visit with counts | `GET /saved-places` | ⏳ 501 (built on `api/saved-places`) |
-| Place details | Address, coordinates, note, memories here, Add a memory here, Then & Now, ☆ | `GET /saved-places/:id`, `GET /memories?placeId=` | ⏳ 501 |
-| Add place | Name, address, **Use current** location, status, note | `POST /places` ✅ then `POST /saved-places` ⏳ | partly |
-| Edit place | Status and note; Delete place | `PATCH /saved-places/:id`, `DELETE` | ⏳ 501 |
-| Then & Now | Pick two photos of the same spot; dates read from the photos | `/media-comparisons` (not called yet) | ⏳ 501 |
-| Profile | Name, @username, bio, memories · places · years, Favourites / Drafts tiles, memory grid | `GET /users/me` ✅, totals from `/memories` and `/saved-places` | partly |
-| Edit profile | Display name, username (409 "taken" shown under the field), bio with counter | `PATCH /users/me` | ✅ working |
-| Favourites | Memories and Places tabs | `GET /memories?favourite=true`, `GET /saved-places?favourite=true` | ⏳ |
-| Settings | Change password, Appearance (light / dark / system), App lock, About, **Log out** | `PATCH /users/me/password` ⏳, `POST /auth/logout` ✅ | partly |
-| App lock | 4-digit PIN on this phone, asked on start and after 30 s in the background; "Forgot PIN?" logs out | none (secure storage) | |
-| Dark mode | Settings → Appearance; saved on the phone | none | |
+| Splash | Stars fly together to spell "layaly" (tap to scatter them). While the saved login is checked it says "Opening your sky…". Logged in: goes to Home by itself. Logged out: shows **Begin** (onboarding) and **I already have a sky** (log in) | `POST /auth/refresh` | ✅ |
+| Onboarding | 3 playful steps: tap to light stars, connect a constellation, spin a galaxy. **Swipe** left / right between steps (or tap Next); playing is optional. Last step: Log in or Create my sky. Opens from the splash's Begin | none | |
+| Log in | Every letter you type lights a star; shakes on a wrong password; a 429 shows a countdown | `POST /auth/login` | ✅ |
+| Create account | A strong password draws a constellation; fields checked as you type; logs in afterwards | `POST /auth/signup` | ✅ |
+| Forgot password | Sends the reset email ("a comet to your inbox") | `POST /auth/forgot-password` | ✅ |
+| Reset password | Opened by the link in the email (`/reset-password?token=...`) | `POST /auth/reset-password` | ✅ |
+| Home (sky) | Every memory is a star, grouped by place into constellations. Drag to fly, pinch to zoom, tap a place to fly inside it, **hold** anywhere to start a new memory or place. Drafts banner, "On this day" card (memories from today's date in earlier years), Then & Now card | `GET /memories?limit=100`, `GET /memories/on-this-day?date=` | ✅ |
+| Timeline | Fly back through the years; year rail to jump; loads 20 at a time | `GET /memories?page=&limit=20` | ✅ |
+| New memory | Up to 10 photos (gallery or camera), drag one in to make it the cover, **✦ Fill in from photo** reads the date and place from the photo, auto-saved draft, then **throw** the card into the sky to save | `POST /memories`, `POST /memories/:id/media`, `GET /places?lat&lng` | ✅ |
+| Memory details | Photos spin like cards, date, place, note, tags, ☆ favourite. Shows a Then & Now card only when the place has one | `GET /memories/:id`, `POST`/`DELETE /memories/:id/favourite` | ✅ |
+| Edit memory | Same form, filled in; add or remove photos, change the cover; **Hold to delete** (with Undo) | `PATCH /memories/:id`, `DELETE /memories/:id`, `/media/:id` | ✅ |
+| Drafts | Kept **on the phone only**. Tap a draft for **Finish** / **Delete**, hold it to warm it, or flick it down to let it go. Deleting has a few seconds to Undo | none | |
+| Places | Each saved place is a constellation on a carousel; swipe between them; search; All / Visited / Want to go | `GET /saved-places` | ✅ |
+| Place details | The place's memories as an elastic constellation; ▶ Replay your story; + Memory here; ☆ favourite; **⟷ Then & now** only when the place has one | `GET /saved-places/:id`, `GET /memories?placeId=` | ✅ |
+| Add / Edit place | Radar with **◎ Use my current location**, Want to go / Visited, note; Edit can delete the place | `POST /places`, `POST`/`PATCH`/`DELETE /saved-places` | ✅ |
+| Then & Now | Made **by the app**, like "On this day" in a gallery: the oldest and newest photo at a place, wiped with a slider. Only exists when the place has **2+ memories with photos from different days**. Nobody picks photos | `GET /memories?placeId=` (nothing saved) | ✅ |
+| Profile | Your galaxy of memories (drag to spin), photo or initials, name, counters (memories · places · years), Favourites, Drafts, Edit profile | `GET /users/me`, `/memories`, `/saved-places` | ✅ |
+| Edit profile | Display name, username (409 "taken" under the field), bio with counter, profile photo (gallery or camera, upload progress) | `PATCH /users/me`, `PUT /users/me/photo` | ✅ |
+| Favourites | Starred memories and places on a turning gold ring | `GET /memories?favourite=true`, `GET /saved-places?favourite=true` | ✅ |
+| Settings | Night / Day sky (dark / light), App lock, Privacy (default visibility for new memories), Account, Change password, Devices, **Delete account** (asks for your password, then clears this phone and logs out), Log out | `PATCH /users/me/password`, `DELETE /users/me`, `POST /auth/logout` | ✅ |
+| Devices | Where you're logged in; This device first; sign out one, or all other devices | `GET /users/me/sessions`, `DELETE /users/me/sessions/:id` | ✅ |
+| App lock | 4-digit PIN on this phone, asked on start and after 30 s in the background; **fingerprint / face** first if turned on, PIN pad as the fallback; "Forgot PIN?" logs out | none | |
+
+Not in the app yet (semester 2): map view, trips, friends and sharing,
+notifications, AI screens. See [Still open](#still-open).
 
 ## First-time setup
 
-This folder has the Dart code, tests and config. Create the platform folders
-on your machine once:
+This repo has the Dart code, tests and config, but **not** the `android/` and
+`ios/` folders. Create them on your machine once:
 
 ```bash
-# 1. Platform folders (keeps lib/, test/ and pubspec.yaml as they are)
+# 1. Platform folders (keeps lib/, test/, web/ and pubspec.yaml as they are)
 flutter create . --project-name dawenha --platforms=android,ios,web
 
 # 2. Packages
@@ -54,56 +79,73 @@ flutter pub get
 flutter run --dart-define=USE_MOCK=true
 ```
 
-If you already created the platform folders with the old name
-(`memories_archive`), delete the `android/`, `ios/` and `web/` folders and run
-step 1 again. Then add the settings below again.
+Then do the [platform settings](#platform-settings-one-time) below.
 
-You need Flutter 3.32 or newer (Dart 3.8). There's **no code generation step**,
-so `build_runner` isn't needed.
+- **Why `dawenha`?** It's the code's package name (every `import 'package:dawenha/...'`
+  uses it). The name people see is **Layaly**; set it in the platform
+  settings. Don't rename the package: it would mean editing every import.
+- **Old platform folders:** if yours were made with another name
+  (`memories_archive`), delete `android/` and `ios/`, run step 1 again, and
+  redo the platform settings.
+- **Flutter 3.32 or newer** (Dart 3.8). There's **no code generation step**,
+  so no `build_runner`.
 
-### New packages
+### Packages
 
 | Package | Used for |
 | --- | --- |
-| `image_picker` | Choosing photos and taking a photo (New memory, Then & Now) |
+| `flutter_bloc` | Cubits for every screen's state |
+| `get_it` | Dependency injection (`lib/core/di/injection.dart`) |
+| `go_router` | Routes and the login / app-lock redirects |
+| `dio` | HTTP, with the auth interceptor |
+| `flutter_secure_storage` | Tokens, cached user, app lock PIN hash |
+| `shared_preferences` | Drafts and device settings |
+| `google_fonts` | Bricolage Grotesque and Space Grotesk, the design's fonts |
+| `image_picker` | Choosing photos and taking a photo |
 | `exif` | Reading the date and GPS position saved inside a photo |
-| `geolocator` | "Use current" on Add place |
+| `geolocator` | "Use my current location" on Add place |
 | `crypto` | Hashing the app lock PIN before it's stored |
+| `local_auth` | Fingerprint / face unlock on top of the app lock PIN |
 
-### Photos
+### Sample photos
 
-Put your photos in `assets/images/` with the names listed in
-`assets/images/README.md`. Until you do, the app shows grey placeholder boxes
-with the file name, so it still runs.
+`assets/images/` holds the sample photos for mock mode
+(`sample_memory_1.jpeg` to `sample_memory_3.jpeg`). Real memories use the
+photos people upload. After adding or renaming a file, stop the app and run it
+again (hot reload doesn't pick up new assets).
 
 ## Running against the real backend
 
-1. Start the backend: MySQL with `memory_archive` imported, then `npm run dev`
-   in `backend-express-ts`. The terminal should say
-   `Connected to MySQL database "memory_archive"`.
-2. Run the app:
+1. **Start the backend.** In `backend-express-ts`, put the team's `.env` in
+   place (it points at our shared cloud MySQL database), then:
+   ```bash
+   npm install
+   npm run dev
+   ```
+   The terminal should say `Connected to MySQL database "..."`. It listens on
+   port **3000**.
+2. **Run the app:**
 
 | Where the app runs | Command | API address it uses |
 | --- | --- | --- |
-| Chrome (web) | `flutter run -d chrome --web-port 5000` | `http://localhost:3000` |
+| Chrome (web) | `flutter run -d chrome --web-port 8080` | `http://localhost:3000` |
 | Android emulator | `flutter run` | `http://10.0.2.2:3000` |
 | iOS simulator | `flutter run` | `http://localhost:3000` |
-| Real phone on the same Wi-Fi | `flutter run --dart-define=API_BASE_URL=http://192.168.1.20:3000` | Your computer's IP |
+| Real phone on the same Wi-Fi | `flutter run --dart-define=API_BASE_URL=http://192.168.1.20:3000` | Your computer's IP (`ipconfig` on Windows) |
 
-The app never connects to MySQL itself. It only calls the backend's API, and
-the backend reads and writes the database.
+Use **port 8080 on web**: the backend's password reset emails link to
+`http://localhost:8080/#/reset-password` by default (`PASSWORD_RESET_URL`
+in the backend's `.env`).
 
-### Platform settings (one time, after `flutter create`)
+The app never connects to the database itself. It only calls the backend's
+API, and the backend reads and writes the database.
 
-**Web:** the backend accepts browser requests only from `CORS_ORIGIN`. In the
-backend's `.env`, set it to the address the app runs on, then restart the
-backend:
+## Platform settings (one time)
 
-```env
-CORS_ORIGIN=http://localhost:5000
-```
+Do these after `flutter create`. They live in folders that aren't in git, so
+**every teammate does them once on their own machine**.
 
-**Android:** `android/app/src/main/AndroidManifest.xml`
+### Android: `android/app/src/main/AndroidManifest.xml`
 
 ```xml
 <!-- above <application> -->
@@ -113,13 +155,44 @@ CORS_ORIGIN=http://localhost:5000
 <!-- reading the GPS position inside photos -->
 <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
 
-<!-- local backend over http:// (development only) -->
-<application android:usesCleartextTraffic="true" ...>
+<!-- the name under the app icon; http:// to a local backend (development only) -->
+<application android:label="Layaly" android:usesCleartextTraffic="true" ...>
 ```
 
-**iOS:** `ios/Runner/Info.plist`, inside the main `<dict>`
+### Android: fingerprint / face unlock
+
+Without this, the fingerprint prompt never opens and the app quietly uses
+only the PIN. From the project root:
+
+```bash
+dart run tool/setup_android_biometrics.dart
+flutter clean
+flutter pub get
+```
+
+The script does three things (do them by hand if it says it couldn't):
+
+1. `MainActivity.kt` extends `FlutterFragmentActivity` instead of `FlutterActivity`:
+   ```kotlin
+   import io.flutter.embedding.android.FlutterFragmentActivity
+
+   class MainActivity : FlutterFragmentActivity()
+   ```
+2. `AndroidManifest.xml`, above `<application>`:
+   `<uses-permission android:name="android.permission.USE_BIOMETRIC"/>`
+3. `android/app/build.gradle.kts`: `minSdk = maxOf(flutter.minSdkVersion, 24)`
+
+**To test it:** use a real phone with a fingerprint or face set up in the
+phone's settings (emulators usually have none). In the app: Settings → App
+lock → set a PIN → turn on fingerprint / face. Send the app to the background
+for 30 seconds and come back: the system prompt opens, and the PIN pad is the
+fallback.
+
+### iOS: `ios/Runner/Info.plist`, inside the main `<dict>`
 
 ```xml
+<key>CFBundleDisplayName</key>
+<string>Layaly</string>
 <key>NSAppTransportSecurity</key>
 <dict><key>NSAllowsLocalNetworking</key><true/></dict>
 <key>NSPhotoLibraryUsageDescription</key>
@@ -128,23 +201,58 @@ CORS_ORIGIN=http://localhost:5000
 <string>Take a photo for a memory.</string>
 <key>NSLocationWhenInUseUsageDescription</key>
 <string>Save the place you're at.</string>
+<key>NSFaceIDUsageDescription</key>
+<string>Unlock Layaly with Face ID.</string>
 ```
+
+(If `CFBundleDisplayName` is already there, change its value instead of adding
+it twice.) For building for iPhone without a Mac, see the project doc
+`planning/ios-deployment-plan.md`.
+
+### Web
+
+Nothing to do: the tab title and app name are already Layaly (`web/`). In
+development the backend accepts browser requests from any `localhost` port;
+other addresses must be listed in `CORS_ORIGIN` in the backend's `.env`.
+
+## Mock mode
+
+`flutter run --dart-define=USE_MOCK=true` swaps every remote data source for a
+fake one that behaves like the backend, including its error bodies. Changes
+last until the app restarts.
+
+| Try this | What happens |
+| --- | --- |
+| Log in with any email and password | Logs in |
+| Log in with `wrong@example.com` | Wrong email or password (401) |
+| Sign up with `taken@example.com` | "Already registered" under the email field (409) |
+| Forgot password with any email | Succeeds |
+| Forgot password with `soon@example.com` / `limit@example.com` | "Not available yet" (501) / "too many requests" (429) |
+| Reset password with token `expired`, `used` or `invalid` | The link doesn't work (400) |
+| Edit profile with username `taken` | "Username is already taken" under the field (409) |
+| Change password or Delete account with password `wrong` | "Your password is incorrect" under the field (401) |
+
+Sample data: memories *Corniche at sunset*, *Mum's birthday dinner*, *Last
+summer swim*, *Dahab with the cousins* and *Back at the Blue Hole*; places
+*Blue Hole*, *Alexandria Corniche* and *Siwa Oasis*. Blue Hole has memories
+years apart, so it shows **Then & Now**.
 
 ## Staying logged in
 
-When you log in, the tokens and user are saved in secure storage. On the next
-launch, the splash screen calls `POST /auth/refresh` with the saved refresh
+When you log in, the tokens and the user are saved in secure storage. On the
+next launch the splash calls `POST /auth/refresh` with the saved refresh
 token:
 
-- **Success:** it saves the new tokens and opens Home.
-- **Server unreachable:** it opens Home with the saved user and refreshes later.
-- **Token rejected:** it shows Log in.
+- **Success:** saves the new tokens and opens Home.
+- **Server unreachable:** opens Home with the saved user; tokens refresh on
+  the first request once the server is back.
+- **Token rejected:** shows the splash's Begin / I already have a sky.
 
-When an access token expires (after 15 minutes), the backend answers 401. The
-`AuthInterceptor` then refreshes once and repeats the request. It's a queued
-interceptor, so several requests failing at the same time cause only one
-refresh. That matters because the backend logs you out everywhere if an old
-refresh token is used twice.
+When an access token expires (after 15 minutes) the backend answers 401. The
+`AuthInterceptor` refreshes once and repeats the request. It's a queued
+interceptor, so several requests failing at once cause only **one** refresh.
+That matters: the backend logs you out everywhere if an old refresh token is
+used twice.
 
 The user is refreshed from `GET /users/me` whenever Profile opens.
 
@@ -152,101 +260,107 @@ The user is refreshed from `GET /users/me` whenever Profile opens.
 
 | Topic | What the app does |
 | --- | --- |
-| Base URL | `http://<host>:3000`, **no `/api` prefix**; paths start at `/` |
+| Base URL | `http://<host>:3000`, **no `/api` prefix**; paths start at `/`. All paths are in `lib/core/constants/api_endpoints.dart` |
 | Success body | `{ "message", "data" }`; the app reads `data` |
 | Lists | `data: { items, meta: { page, limit, total, totalPages } }`; `limit` is 1–100 |
-| Error body | `{ "message", "details": [{ "location", "path", "message" }] }`; each `path` becomes a field error under that field |
+| Error body | `{ "message", "details": [{ "location", "path", "message" }] }`; each `path` becomes an error under that field |
 | Auth header | `Authorization: Bearer <accessToken>` on everything except `/auth/...` |
-| 501 | "Coming soon", never a crash |
-| Users | `GET /users/me` → `data: { user, counts }`. `PATCH /users/me` takes only `username`, `displayName` and `bio` (null clears a field). A taken username returns 409 "Username is already taken" |
-| Password | 8–128 characters; changing it needs `{ currentPassword, newPassword }`, and the new one must be different |
-| Places | Places are **shared by everyone** (`/places`, find-or-create). Your own list is **saved places** (`/saved-places`): `status` is `planned` ("Want to visit") or `visited`, plus `notes` (up to 2000 characters) and `isFavourite`. A place's name and position can't be edited; only the saved place's status and note can |
-| Nearby | `GET /places?lat=&lng=&radiusKm=1` (nearest first) turns a photo's GPS into a place |
-| Memories | `title` 1–200, `description` up to 10 000, `memoryDate` `YYYY-MM-DD`, `memoryTime` `HH:MM:SS` or null, `placeId` (a **places** id, not a saved place id). `isFavourite` and `visibility` (always `private` this semester) |
-| Sort | `GET /memories?sort=newest|oldest`; also `placeId`, `from`, `to`, `q` |
+| 501 | Shown as "coming soon", never a crash |
+| 429 | Log in and Create account show the server's message with a countdown (from `Retry-After` or `RateLimit-Reset`, else 1 minute) and keep the button off until it ends |
+| Users | `GET /users/me` → `data: { user, counts }`. `PATCH /users/me` takes only `username`, `displayName` and `bio` (null clears a field). A taken username → 409 "Username is already taken" |
+| Password | 8–128 characters. Changing it sends `{ currentPassword, newPassword }`; the new one must be different |
+| Profile photo | `PUT /users/me/photo`, multipart, field `photo`; `DELETE /users/me/photo` removes it |
+| Places | Places are **shared by everyone** (`/places`, find-or-create). Your own list is **saved places** (`/saved-places`): `status` is `planned` ("Want to go") or `visited`, plus `notes` (up to 2000 characters) and `isFavourite`. A place's name and position can't be edited; only the saved place's status and note can |
+| Two ids | A memory's `placeId` is a **places** id. Place details and Then & Now routes use the **saved place** id. To go from a memory to its place, the app looks the saved place up in `GET /saved-places` |
+| Nearby | `GET /places?lat=&lng=&radiusKm=1` (nearest first) turns a photo's GPS position into a place |
+| Memories | `title` 1–200, `description` up to 10 000, `memoryDate` `YYYY-MM-DD`, `memoryTime` `HH:MM:SS` or null, `placeId`, `isFavourite`, `visibility` (`private` or `friends`; New memory sends the default from Settings → Privacy, Edit doesn't send it) |
+| Memory list | `GET /memories?sort=newest|oldest`, plus `placeId`, `from`, `to`, `q` (search), `favourite`, `tagId`, `visibility` |
+| Memory photos | `POST /memories/:id/media`, multipart, one `photo` field per file, `isCover=true` for the cover. `PUT /media/:id/cover` changes the cover, `DELETE /media/:id` removes one. Responses carry the photo URLs (`media[].secureUrl`) |
+| Sessions | `GET /users/me/sessions` gives `id`, `deviceName`, `userAgent`, `ipAddress`, `createdAt`, optional `lastActiveAt` and `isCurrent` (without it, the app finds this device from the access token's `sid`). "Sign out all other devices" calls `DELETE /users/me/sessions/:id` once per other session |
 
-All paths are in `lib/core/constants/api_endpoints.dart`.
+## Still open
 
-### Still open with the backend
+1. **Backend routes still 501** (all semester 2, the app doesn't call them):
+   friends, notifications, comments, reactions, collections and invitations,
+   reminders, recommendations, media comparisons, activity logs.
+2. **AI.** Semantic memory search (the semester 1 AI feature) runs in its own
+   service, [`Memory-Archive/memoryArchive-ai`](https://github.com/Memory-Archive/memoryArchive-ai);
+   the backend's `feature/ai-search` branch isn't merged yet. In this repo,
+   `feat/DAW-88-ai-screens` (AI chat and place recommendations) isn't merged:
+   those are planned for semester 2.
+3. **Then & Now isn't saved.** It's made again from the memories each time,
+   so `/media-comparisons` isn't needed.
+4. **Location picker on a map** (DAW-50, OpenStreetMap) isn't in the app yet.
 
-These are written in the app already and start working when the backend is
-done:
+## Kept on the phone only
 
-1. **Memories** (`/memories`): every handler answers 501 on `main`. The list is
-   built on `api/memories`; create, get, update and delete are still to do.
-2. **Saved places** (`/saved-places`): 501 on `main`, all built on
-   `api/saved-places`.
-3. **Favourites filters:** `?favourite=true` on `/memories` (planned) and
-   `/saved-places` (on the branch). `PATCH /memories/:id` must also accept
-   `isFavourite`; the current validator doesn't list it.
-4. **Photo upload:** `/memories/:id/media` only takes metadata (`storageKey`,
-   size...) and answers 501. There's no route that receives the file, and no
-   photo URL in responses. Until there is, the app keeps photos on the phone:
-   a memory saves without them, and the app says so.
-5. **Change password** (`PATCH /users/me/password`): 501.
-6. **On This Day** (`GET /memories/on-this-day`): planned route. The app
-   doesn't call it yet; see `getOnThisDay()` in the memories repository.
-7. **Then & Now** (`/media-comparisons`): 501. It needs uploaded photos too.
-8. **Profile photos:** there's no column for them yet.
-
-## Kept on the phone only (no database change)
+No database change for any of these.
 
 | What | Where | Why |
 | --- | --- | --- |
 | Drafts | shared preferences (`memories.drafts`) | Agreed for semester 1: no `is_draft` column |
-| App lock PIN | secure storage, salted SHA-256 | Never sent to the server |
-| Appearance | shared preferences (`app.theme_mode`) | Device setting |
-| Photo date and place | read on the phone (EXIF) | Only fills the form |
+| App lock on/off and PIN | shared preferences (`security.app_lock_enabled`) and secure storage (`security.app_lock_pin_hash`, salted SHA-256) | The PIN never leaves the phone |
+| Fingerprint / face unlock on/off | shared preferences (`security.biometric_unlock_enabled`) | The fingerprint itself never leaves the phone's system prompt |
+| Default visibility for new memories | shared preferences (`privacy.default_memory_visibility`) | Device setting; each memory's own `visibility` is saved on the server |
+| Night / Day sky | shared preferences (`app.theme_mode`) | Device setting |
+| Onboarding seen | shared preferences (`app.onboarding_seen`) | Device setting |
+| Photo date and place | read on the phone (EXIF) | Only fills in the form |
+| Tokens and cached user | secure storage (`auth.*`) | See [Staying logged in](#staying-logged-in) |
 
-## Mock mode
+## The sky design
 
-`flutter run --dart-define=USE_MOCK=true` uses fake data sources that behave
-like the backend, including its error bodies:
+Every screen is drawn on a living night sky, ported from the prototype in
+`ui-designs`. The shared pieces are in `lib/core/sky/`:
 
-- Any email and password logs in, except `wrong@example.com`.
-- Signing up with `taken@example.com` shows "already registered".
-- There are sample memories (Corniche at sunset, Mum's birthday dinner, Last
-  summer swim, Dahab with the cousins) and places (Blue Hole, Alexandria
-  Corniche, Siwa Oasis). Adding, editing, starring and deleting all work until
-  the app restarts.
-- Setting your username to `taken` in Edit profile shows the 409 under the field.
+| File | What it is |
+| --- | --- |
+| `sky_scene.dart` | The star field behind every screen (twinkling stars that drift with your finger, sparks, ripples, warp and fall) and `SkyController`, which each screen drives |
+| `sky_page.dart` | A screen on the sky: the scene, the screen's own canvas layers, its widgets and the bottom nav. Plus `SkyTopBar` |
+| `sky_widgets.dart` | Buttons (`SkyButton`, `GhostButton`), fields, chips, `SkyHeading` (the two-colour titles), `GlassCard`, `Rise` (fade-up animation), toasts |
+| `sky_theme.dart` | Colours and fonts (`Sky`), Night and Day tokens (`SkyTokens.of(context)`), the 390 × 844 design frame |
+| `ghost_finger.dart` | The "ghost finger" that shows the next gesture after a few quiet seconds |
+| `sky_images.dart` | Loads photos so canvas layers can draw them |
 
-## Checks
-
-```bash
-flutter analyze
-flutter test
-```
+Palette: background `#060914`, mint `#6EF0C2`, glow `#2FE0A0`, text
+`#E8F4EF`, muted `#8FA6A0`. Positions in a screen are written in the
+prototype's 390 × 844 frame and scaled with `sky.at(x, y)`, so numbers can be
+copied straight from the prototype.
 
 ## Folder structure
 
 ```
 lib/
-  main.dart, app.dart          theme switching, app lock on background/resume
+  main.dart, app.dart          theme switching, app lock on background / resume
   core/
     constants/   env, API endpoints, storage keys, strings, asset paths
     di/          get_it registrations (the composition root)
     helpers/     date formatting, form status
     media/       PickedPhoto + PhotoPicker (image_picker), PhotoMetadata (EXIF)
-    networking/  Dio, auth interceptor, ApiResult, ApiError, safeApiCall, Paged, JSON helpers
-    preferences/ ThemeController (light / dark / system)
+    networking/  Dio, auth interceptor, ApiResult, ApiError, safeApiCall, Paged, JWT, JSON helpers
+    preferences/ ThemeController (night / day / system), privacy preferences
     routing/     route paths and go_router with the login and app-lock redirects
-    security/    AppLockService (PIN, lock on resume)
+    security/    AppLockService (PIN, lock on resume), biometric unlock
     session/     AppUser and SessionManager
+    sky/         the sky design (see above)
     storage/     TokenStorage (secure storage)
-    themes/      colours, AppPalette (light + dark), text styles, spacing, ThemeData
+    themes/      Material theme (light + dark) behind the sky screens
     validation/  validators with the backend's input rules
-    widgets/     buttons, fields, photos, bottom bar, headers, state views
+    widgets/     bottom nav, images, text field, photo views
   features/
-    auth/        log in, create account, forgot password
+    auth/        log in, create account, forgot / reset password
     splash/      splash and session check
-    onboarding/  the three intro pages
-    home/        Home
-    memories/    memories API + drafts store; New/Edit memory, Memory details
+    onboarding/  the three intro steps
+    home/        the home sky
+    memories/    memories API + drafts store; New / Edit memory, Memory details
     timeline/    Timeline
-    places/      places + saved places API; Places, Place details, Add/Edit place, Then & Now, place picker
+    places/      places + saved places API; Places, Place details, Add / Edit place, Then & Now
     profile/     /users/me; Profile, Edit profile, Favourites, Drafts
-    settings/    Settings, change password, app lock set-up and lock screen
+    sessions/    Devices (active sessions)
+    settings/    Settings, app lock set-up and lock screen
+tool/
+  setup_android_biometrics.dart   one-time Android setup for fingerprint / face
+test/
+  unit tests per feature, and smoke/ (every screen renders with mock data)
 ```
 
 Each feature has up to three layers:
@@ -268,13 +382,35 @@ features/<feature>/
    returns `ApiResult<T>`.
 5. **Screens never navigate after log in, log out or lock.** The router's
    redirect moves the user.
-6. **Colours that change in dark mode come from `context.palette`.** Fixed
-   brand colours come from `AppColors`.
+6. **Sky colours come from `Sky` and `SkyTokens.of(context)`**, so Night and
+   Day sky both work.
 7. **Navigate with `AppRoutes`**, never string literals.
 8. **Every list has loading, empty, error and "coming soon" states.**
-9. **No rounded corners on photos**, as in the designs.
-10. **Semester 2 stays out:** map view, trips, friends and sharing,
-    notifications, AI screens, privacy settings.
-11. **Security:** tokens and the PIN hash are kept only in secure storage;
-    headers and bodies are never logged; `/auth/` requests aren't logged at
-    all.
+9. **Follow the prototype.** New screens start from `ui-designs`; reuse
+   `lib/core/sky/` instead of new one-off widgets.
+10. **Semester 2 stays out:** trips, friends and sharing, notifications, AI
+    chat and recommendations.
+11. **Security:** tokens and the PIN hash only in secure storage; headers and
+    bodies are never logged; `/auth/` requests aren't logged at all.
+
+## Checks
+
+Run both before every push:
+
+```bash
+flutter analyze
+flutter test
+```
+
+`test/smoke/screens_smoke_test.dart` opens every screen with mock data and
+fails if one throws.
+
+## Git workflow
+
+- Never push straight to `main`. Make a branch per task, named after the Jira
+  ticket when there is one: `feature/DAW-53-then-now`, `fix/drafts-delete`.
+- Before starting: `git checkout main && git pull`, then
+  `git checkout -b <branch>`.
+- Push the branch and open a pull request into `main`. Run the
+  [checks](#checks) first.
+- No force pushes.

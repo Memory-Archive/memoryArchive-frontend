@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/themes/app_colors.dart';
-import '../../../../core/themes/app_spacing.dart';
-import '../../../../core/themes/app_text_styles.dart';
+import '../../../../core/sky/sky_theme.dart';
 import '../../../../core/validation/validators.dart';
 
 /// 0 to 4. Length counts most: long passphrases are encouraged.
@@ -18,69 +16,48 @@ int passwordStrength(String password) {
   return score;
 }
 
+/// The design's four glowing bars with a word: Faint, Getting there,
+/// Bright, Blazing.
 class PasswordStrengthMeter extends StatelessWidget {
   const PasswordStrengthMeter({super.key, required this.password});
 
   final String password;
 
-  static const List<String> _labels = ['Too short', 'Weak', 'Okay', 'Good', 'Strong'];
+  static const List<String> _labels = ['Too short', 'Faint', 'Getting there', 'Bright', 'Blazing'];
 
   @override
   Widget build(BuildContext context) {
-    if (password.isEmpty) return const SizedBox(height: 4);
-    final score = passwordStrength(password);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final tokens = SkyTokens.of(context);
+    final score = password.isEmpty ? 0 : passwordStrength(password);
+    return Row(
       children: [
-        Row(
-          children: [
-            for (var i = 0; i < 4; i++) ...[
-              Expanded(
-                child: Container(
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: i < score ? AppColors.green : AppColors.line,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
+        for (var i = 0; i < 4; i++) ...[
+          Expanded(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              height: 4,
+              decoration: BoxDecoration(
+                color: i < score ? tokens.accent : tokens.fg.withValues(alpha: .14),
+                borderRadius: BorderRadius.circular(4),
+                boxShadow: i < score && !tokens.day ? const [BoxShadow(color: Sky.glow, blurRadius: 10)] : null,
               ),
-              if (i < 3) const SizedBox(width: 5),
-            ],
-          ],
-        ),
-        AppGap.h6,
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            'Password strength: ${_labels[score]}',
-            style: AppTextStyles.body(size: 13, weight: FontWeight.w700, color: AppColors.green),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+        SizedBox(
+          width: 92,
+          child: Semantics(
+            liveRegion: true,
+            label: password.isEmpty ? null : 'Password strength: ${_labels[score]}',
+            child: Text(
+              password.isEmpty ? '' : _labels[score],
+              textAlign: TextAlign.right,
+              style: Sky.body2(size: 12, color: tokens.muted),
+            ),
           ),
         ),
       ],
-    );
-  }
-}
-
-/// A rule with a tick that turns green when it's met.
-class RuleCheck extends StatelessWidget {
-  const RuleCheck({super.key, required this.text, required this.met});
-
-  final String text;
-  final bool met;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = met ? AppColors.green : AppColors.muted;
-    return Semantics(
-      label: '$text, ${met ? 'done' : 'not yet'}',
-      excludeSemantics: true,
-      child: Row(
-        children: [
-          Icon(met ? Icons.check_circle : Icons.check_circle_outline, size: 18, color: color),
-          AppGap.w8,
-          Expanded(child: Text(text, style: AppTextStyles.body(size: 13, color: color))),
-        ],
-      ),
     );
   }
 }

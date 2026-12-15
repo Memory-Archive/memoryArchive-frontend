@@ -10,8 +10,9 @@ abstract final class ApiEndpoints {
   static const String login = '/auth/login'; // working
   static const String refresh = '/auth/refresh'; // working
   static const String logout = '/auth/logout'; // working
-  static const String forgotPassword = '/auth/forgot-password'; // 501
-  static const String resetPassword = '/auth/reset-password'; // 501
+  // Password reset: 501 on main, built in backend PR #14.
+  static const String forgotPassword = '/auth/forgot-password';
+  static const String resetPassword = '/auth/reset-password';
 
   /// Requests under this prefix never carry the access token and never
   /// trigger an automatic token refresh.
@@ -19,15 +20,35 @@ abstract final class ApiEndpoints {
 
   // Users.
   static const String me = '/users/me'; // GET, PATCH: working
-  static const String myPassword = '/users/me/password'; // PATCH: 501
-  static const String mySessions = '/users/me/sessions'; // 501
+  static const String myPassword = '/users/me/password'; // PATCH: working
+  // Profile photo (DAW-69, not on the backend yet). PUT multipart/form-data,
+  // one file in the field `photo` (JPG, PNG or WebP, up to 5 MB).
+  // Answers `{ message, data: { user } }` with `user.photoUrl` set.
+  static const String myPhoto = '/users/me/photo';
+  static const String profilePhotoField = 'photo';
+  // Sessions (DAW-36): 501 on main. GET lists active sessions; DELETE
+  // /users/me/sessions/:id signs one out. "Sign out all other devices" calls
+  // the DELETE once for each other session.
+  static const String mySessions = '/users/me/sessions';
+  static String mySession(String id) => '/users/me/sessions/$id';
 
   // Memories. All 501 on main; `GET /memories` is built on the
   // `api/memories` branch. Query: page, limit (1–100), from, to, placeId,
   // tagId, q, sort (newest | oldest).
   static const String memories = '/memories';
   static String memory(String id) => '/memories/$id';
-  static String memoryMedia(String id) => '/memories/$id/media'; // 501, metadata only
+
+  /// Memories from this month and day in earlier years (`?date=YYYY-MM-DD`,
+  /// the phone's local today). Response: `{ date, items }`.
+  static const String memoriesOnThisDay = '/memories/on-this-day';
+  // POST stars the memory, DELETE unstars it (owner only).
+  static String memoryFavourite(String id) => '/memories/$id/favourite';
+  // POST multipart/form-data: 1-10 images in the repeated `photo` field, plus
+  // `isCover=true` to make the first one the cover. JPG, PNG, WebP or HEIC, up to 5 MB each.
+  static String memoryMedia(String id) => '/memories/$id/media';
+  // One photo: DELETE removes it, PUT .../cover makes it the memory's cover.
+  static String media(String id) => '/media/$id';
+  static String mediaCover(String id) => '/media/$id/cover';
 
   // Places (shared, found or created by everyone).
   static const String places = '/places'; // GET search, POST find-or-create: working

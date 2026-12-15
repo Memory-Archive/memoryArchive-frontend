@@ -38,6 +38,7 @@ class MemoryFormState {
     this.status = MemoryFormStatus.ready,
     this.photos = const [],
     this.existingPhotos = const [],
+    this.existingPhotoIds = const [],
     this.coverIndex = 0,
     this.title = '',
     this.description = '',
@@ -50,7 +51,9 @@ class MemoryFormState {
     this.error,
     this.savedMemoryId,
     this.photosNotUploaded = false,
+    this.photoChangesFailed = false,
     this.message,
+    this.visibility = 'private',
   });
 
   final MemoryFormStatus status;
@@ -60,6 +63,10 @@ class MemoryFormState {
 
   /// Photos already on the server (Edit memory).
   final List<String> existingPhotos;
+
+  /// Server ids of [existingPhotos], same order. Empty when the server sent
+  /// none (mock mode): photo changes on Edit are then not sent.
+  final List<String> existingPhotoIds;
 
   /// Index into [allPhotoCount]: existing photos first, then new ones.
   final int coverIndex;
@@ -80,8 +87,16 @@ class MemoryFormState {
   /// (the server has no photo upload yet).
   final bool photosNotUploaded;
 
+  /// True when the memory was saved but removing a photo or changing the
+  /// cover on Edit failed.
+  final bool photoChangesFailed;
+
   /// One-off message for a snack bar.
   final String? message;
+
+  /// `private` or `friends`. New memory starts with the default from
+  /// Settings → Privacy and sends it on `POST /memories`.
+  final String visibility;
 
   static const int maxPhotos = 10;
 
@@ -94,6 +109,7 @@ class MemoryFormState {
     MemoryFormStatus? status,
     List<PickedPhoto>? photos,
     List<String>? existingPhotos,
+    List<String>? existingPhotoIds,
     int? coverIndex,
     String? title,
     String? description,
@@ -108,12 +124,15 @@ class MemoryFormState {
     ApiError? error,
     String? savedMemoryId,
     bool? photosNotUploaded,
+    bool? photoChangesFailed,
     String? message,
+    String? visibility,
   }) =>
       MemoryFormState(
         status: status ?? this.status,
         photos: photos ?? this.photos,
         existingPhotos: existingPhotos ?? this.existingPhotos,
+        existingPhotoIds: existingPhotoIds ?? this.existingPhotoIds,
         coverIndex: coverIndex ?? this.coverIndex,
         title: title ?? this.title,
         description: description ?? this.description,
@@ -126,7 +145,9 @@ class MemoryFormState {
         error: error,
         savedMemoryId: savedMemoryId ?? this.savedMemoryId,
         photosNotUploaded: photosNotUploaded ?? this.photosNotUploaded,
+        photoChangesFailed: photoChangesFailed ?? this.photoChangesFailed,
         message: message,
+        visibility: visibility ?? this.visibility,
       );
 }
 
@@ -135,8 +156,10 @@ class MemoryFormState {
 /// * New memory auto-saves a draft on this phone as the user types.
 /// * Photos are read for EXIF date and GPS; the place is looked up with
 ///   `GET /places?lat&lng` (nearest place within 1 km).
-/// * Save: `POST /memories` or `PATCH /memories/:id`. Photos are not
-///   uploaded yet because the backend has no file upload.
+/// * Save: `POST /memories` or `PATCH /memories/:id`, then new photos go to
+///   `POST /memories/:id/media`. On Edit, photos removed in the form are
+///   deleted (`DELETE /media/:id`) and a changed cover is sent
+///   (`PUT /media/:id/cover`).
 class MemoryFormCubit extends Cubit<MemoryFormState> {
   MemoryFormCubit({
     required MemoriesRepository memories,
@@ -146,6 +169,7 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
     this.memoryId,
     String? draftId,
     ChosenPlace? initialPlace,
+    String defaultVisibility = 'private',
   })  : _memories = memories,
         _places = places,
         _drafts = drafts,
@@ -154,6 +178,7 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
         super(MemoryFormState(
           status: memoryId == null ? MemoryFormStatus.ready : MemoryFormStatus.loading,
           place: initialPlace,
+          visibility: defaultVisibility,
         ));
 
   final MemoriesRepository _memories;
@@ -165,6 +190,10 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
   final String? memoryId;
   final String _draftId;
   Timer? _autosave;
+
+  /// Edit memory: the photo ids as loaded, cover first. Compared on save to
+  /// find removed photos and a changed cover.
+  List<String> _loadedPhotoIds = const [];
 
   bool get isEditing => memoryId != null;
   String get draftId => _draftId;
@@ -199,12 +228,15 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
     if (isClosed) return;
     switch (result) {
       case ApiSuccess(:final data):
+        _loadedPhotoIds = data.photoIds.length == data.photos.length ? data.photoIds : const [];
         emit(MemoryFormState(
           title: data.title,
           description: data.description ?? '',
           memoryDate: data.memoryDate,
           memoryTime: data.memoryTime,
           existingPhotos: data.photos,
+          existingPhotoIds: _loadedPhotoIds,
+          visibility: data.visibility,
           place: data.placeId == null
               ? null
               : ChosenPlace(id: data.placeId!, name: data.placeName ?? 'Place', subtitle: data.placeAddress),
@@ -259,9 +291,11 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
   /// [index] counts existing photos first, then new ones.
   void removePhoto(int index) {
     final existing = List.of(state.existingPhotos);
+    final existingIds = List.of(state.existingPhotoIds);
     final photos = List.of(state.photos);
     if (index < existing.length) {
       existing.removeAt(index);
+      if (index < existingIds.length) existingIds.removeAt(index);
     } else {
       photos.removeAt(index - existing.length);
     }
@@ -271,7 +305,7 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
     } else if (index < cover) {
       cover--;
     }
-    emit(state.copyWith(existingPhotos: existing, photos: photos, coverIndex: cover));
+    emit(state.copyWith(existingPhotos: existing, existingPhotoIds: existingIds, photos: photos, coverIndex: cover));
     _scheduleDraft();
   }
 
@@ -380,6 +414,8 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
       memoryTime: state.memoryTime,
       description: state.description,
       placeId: state.place?.id,
+      // Editing keeps the memory's own visibility; only New memory sends it.
+      visibility: isEditing ? null : state.visibility,
     );
     final result = isEditing ? await _memories.update(memoryId!, input) : await _memories.create(input);
     if (isClosed) return;
@@ -402,9 +438,17 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
                   : "Couldn't save to the server. Saved to Drafts on this phone.",
         ));
       case ApiSuccess(:final data):
+        final photoChangesFailed = isEditing && !await _savePhotoChanges();
         var notUploaded = false;
         if (state.photos.isNotEmpty) {
-          final upload = await _memories.uploadPhotos(data.id, state.photos);
+          // The cover goes first so the backend can mark it (isCover applies to the
+          // first photo). When editing, the cover may be a photo already saved: then
+          // the new photos are only added.
+          final photos = List.of(state.photos);
+          final coverInNew = state.coverIndex - state.existingPhotos.length;
+          final firstIsCover = coverInNew >= 0 && coverInNew < photos.length;
+          if (firstIsCover) photos.insert(0, photos.removeAt(coverInNew));
+          final upload = await _memories.uploadPhotos(data.id, photos, firstIsCover: firstIsCover);
           notUploaded = upload is ApiFailure;
         }
         if (!isEditing) await _drafts.delete(_draftId);
@@ -413,8 +457,27 @@ class MemoryFormCubit extends Cubit<MemoryFormState> {
           status: MemoryFormStatus.saved,
           savedMemoryId: data.id,
           photosNotUploaded: notUploaded,
+          photoChangesFailed: photoChangesFailed,
         ));
     }
+  }
+
+  /// Edit memory: deletes the saved photos removed in the form and sends the
+  /// cover if it is now a different saved photo. A cover among the new photos
+  /// is set by the upload instead. Returns false if any call failed.
+  Future<bool> _savePhotoChanges() async {
+    if (_loadedPhotoIds.isEmpty) return true;
+    final kept = state.existingPhotoIds;
+    var ok = true;
+    for (final id in _loadedPhotoIds) {
+      if (kept.contains(id)) continue;
+      if (await _memories.deletePhoto(id) is ApiFailure) ok = false;
+    }
+    final cover = state.coverIndex;
+    if (cover < kept.length && kept[cover] != _loadedPhotoIds.first) {
+      if (await _memories.setCoverPhoto(kept[cover]) is ApiFailure) ok = false;
+    }
+    return ok;
   }
 
   /// Cancel on New memory: keeps the draft if anything was typed, so it shows

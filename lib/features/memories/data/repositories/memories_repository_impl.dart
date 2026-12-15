@@ -1,6 +1,5 @@
-import '../../../../core/constants/app_strings.dart';
+import '../../../../core/helpers/date_format.dart';
 import '../../../../core/media/picked_photo.dart';
-import '../../../../core/networking/api_error.dart';
 import '../../../../core/networking/api_result.dart';
 import '../../../../core/networking/paged.dart';
 import '../../../../core/networking/safe_api_call.dart';
@@ -42,11 +41,13 @@ class MemoriesRepositoryImpl implements MemoriesRepository {
     };
   }
 
-  /// The backend's `GET /memories/on-this-day` is still planned. Calling it
-  /// now would hit `GET /memories/:memoryId` and fail validation, so this
-  /// returns nothing until the route exists.
+  /// Sends the phone's local date: the backend's default is today in UTC,
+  /// which is still yesterday in Egypt until 2 a.m.
   @override
-  Future<ApiResult<List<Memory>>> getOnThisDay() async => const ApiSuccess([]);
+  Future<ApiResult<List<Memory>>> getOnThisDay() => safeApiCall(() async {
+        final items = await _remote.getOnThisDay(AppDateFormat.apiDate(DateTime.now()));
+        return [for (final dto in items) dto.toEntity()];
+      });
 
   @override
   Future<ApiResult<Memory>> getById(String id) =>
@@ -73,12 +74,20 @@ class MemoriesRepositoryImpl implements MemoriesRepository {
       });
 
   @override
-  Future<ApiResult<int>> uploadPhotos(String memoryId, List<PickedPhoto> photos) async {
+  Future<ApiResult<int>> uploadPhotos(String memoryId, List<PickedPhoto> photos, {bool firstIsCover = false}) async {
     if (photos.isEmpty) return const ApiSuccess(0);
-    return const ApiFailure(ApiError(
-      type: ApiErrorType.notImplemented,
-      message: AppStrings.notAvailableYet,
-      statusCode: 501,
-    ));
+    return safeApiCall(() => _remote.uploadPhotos(memoryId, photos, firstIsCover: firstIsCover));
   }
+
+  @override
+  Future<ApiResult<bool>> deletePhoto(String mediaId) => safeApiCall(() async {
+        await _remote.deletePhoto(mediaId);
+        return true;
+      });
+
+  @override
+  Future<ApiResult<bool>> setCoverPhoto(String mediaId) => safeApiCall(() async {
+        await _remote.setCoverPhoto(mediaId);
+        return true;
+      });
 }

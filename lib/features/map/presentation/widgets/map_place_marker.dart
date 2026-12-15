@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/themes/app_palette.dart';
-import '../../../../core/themes/app_spacing.dart';
-import '../../../../core/themes/app_text_styles.dart';
+import '../../../../core/sky/sky_theme.dart';
 import '../../../places/domain/entities/place.dart';
 import '../../domain/entities/map_place.dart';
 
 /// Size of the marker's touch area (the pin itself is smaller).
-const double mapMarkerSize = AppSizes.touch + 8;
+const double mapMarkerSize = 56;
 
-/// Colour of a place's pin: the accent for Visited, muted for Want to visit.
-Color mapStatusColor(AppPalette palette, PlaceStatus status) =>
-    status == PlaceStatus.visited ? palette.accent : palette.muted;
+/// Colour of a place's pin: the accent for Visited, muted for Want to visit
+/// (a dim seed star, as on the Places carousel).
+Color mapStatusColor(SkyTokens tokens, PlaceStatus status) =>
+    status == PlaceStatus.visited ? tokens.accent : tokens.muted;
 
-/// Round pin with a status icon and, when the place has memories, a count
-/// badge in the corner.
+/// Round glowing star pin and, when the place has memories, a count badge in
+/// the corner.
 class MapPlaceMarker extends StatelessWidget {
   const MapPlaceMarker({super.key, required this.place, required this.onTap});
 
@@ -23,8 +22,10 @@ class MapPlaceMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
+    final tokens = SkyTokens.of(context);
     final visited = place.status == PlaceStatus.visited;
+    final color = mapStatusColor(tokens, place.status);
+    final pinFill = tokens.day ? Colors.white : Sky.bg;
     final count = place.memoryCount;
     final label = '${place.name}, ${place.status.label}'
         '${count > 0 ? ', $count ${count == 1 ? 'memory' : 'memories'}' : ''}';
@@ -32,6 +33,7 @@ class MapPlaceMarker extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
+      excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
@@ -42,17 +44,14 @@ class MapPlaceMarker extends StatelessWidget {
             Container(
               width: 36,
               height: 36,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: mapStatusColor(palette, place.status),
+                color: pinFill,
                 shape: BoxShape.circle,
-                border: Border.all(color: palette.card, width: 3),
-                boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2))],
+                border: Border.all(color: color, width: 2),
+                boxShadow: [BoxShadow(color: color.withValues(alpha: visited ? .55 : .25), blurRadius: visited ? 16 : 8)],
               ),
-              child: Icon(
-                visited ? Icons.check_rounded : Icons.flag_rounded,
-                size: 18,
-                color: palette.card,
-              ),
+              child: Text(visited ? '✦' : '✧', style: Sky.body2(size: 18, weight: FontWeight.w700, color: color, height: 1)),
             ),
             if (count > 0)
               Positioned(
@@ -63,13 +62,13 @@ class MapPlaceMarker extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 5),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: palette.ink,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    border: Border.all(color: palette.card, width: 2),
+                    color: Sky.mint,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: pinFill, width: 2),
                   ),
                   child: Text(
                     count > 99 ? '99+' : '$count',
-                    style: AppTextStyles.body(size: 10, weight: FontWeight.w700, color: palette.background),
+                    style: Sky.body2(size: 10, weight: FontWeight.w700, color: Sky.onMint, height: 1),
                   ),
                 ),
               ),

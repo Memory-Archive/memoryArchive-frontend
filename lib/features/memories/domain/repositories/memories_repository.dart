@@ -16,8 +16,8 @@ abstract interface class MemoriesRepository {
   /// Newest memories for Home.
   Future<ApiResult<List<Memory>>> getRecent({int limit = 3});
 
-  /// Memories from this day in earlier years. The backend route is planned
-  /// (`GET /memories/on-this-day`), so this returns an empty list for now.
+  /// Memories from today's month and day in earlier years, newest first
+  /// (`GET /memories/on-this-day`). "Today" is the phone's local date.
   Future<ApiResult<List<Memory>>> getOnThisDay();
 
   /// `GET /memories/:memoryId`
@@ -35,8 +35,13 @@ abstract interface class MemoriesRepository {
   /// `PATCH /memories/:memoryId` with `{ isFavourite }`.
   Future<ApiResult<bool>> setFavourite(String id, bool isFavourite);
 
-  /// Uploads photos to a saved memory. The backend has no file upload yet
-  /// (`/memories/:id/media` takes metadata only and answers 501), so this
-  /// returns a "not implemented" failure without calling the server.
-  Future<ApiResult<int>> uploadPhotos(String memoryId, List<PickedPhoto> photos);
+  /// Uploads photos to a saved memory (`POST /memories/:id/media`). With
+  /// [firstIsCover] the first photo becomes the cover. Returns how many were saved.
+  Future<ApiResult<int>> uploadPhotos(String memoryId, List<PickedPhoto> photos, {bool firstIsCover = false});
+
+  /// Removes one saved photo (`DELETE /media/:mediaId`).
+  Future<ApiResult<bool>> deletePhoto(String mediaId);
+
+  /// Makes a saved photo the memory's cover (`PUT /media/:mediaId/cover`).
+  Future<ApiResult<bool>> setCoverPhoto(String mediaId);
 }

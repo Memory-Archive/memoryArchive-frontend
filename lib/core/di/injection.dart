@@ -11,6 +11,7 @@ import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/presentation/cubit/forgot_password_cubit.dart';
 import '../../features/auth/presentation/cubit/login_cubit.dart';
 import '../../features/auth/presentation/cubit/register_cubit.dart';
+import '../../features/auth/presentation/cubit/reset_password_cubit.dart';
 import '../../features/home/presentation/cubit/home_cubit.dart';
 import '../../features/map/data/repositories/map_repository_impl.dart';
 import '../../features/map/domain/repositories/map_repository.dart';
@@ -27,10 +28,14 @@ import '../../features/places/domain/repositories/places_repository.dart';
 import '../../features/profile/data/data_sources/profile_remote_data_source.dart';
 import '../../features/profile/data/repositories/profile_repository_impl.dart';
 import '../../features/profile/domain/repositories/profile_repository.dart';
+import '../../features/sessions/data/data_sources/sessions_remote_data_source.dart';
+import '../../features/sessions/data/repositories/sessions_repository_impl.dart';
+import '../../features/sessions/domain/repositories/sessions_repository.dart';
 import '../../features/settings/presentation/cubit/settings_cubit.dart';
 import '../../features/splash/presentation/cubit/splash_cubit.dart';
 import '../constants/env.dart';
 import '../networking/dio_factory.dart';
+import '../preferences/privacy_preferences.dart';
 import '../preferences/theme_controller.dart';
 import '../routing/app_router.dart';
 import '../security/app_lock_service.dart';
@@ -53,6 +58,7 @@ Future<void> configureDependencies() async {
     ..registerSingleton<SessionManager>(SessionManager(prefs))
     ..registerSingleton<ThemeController>(ThemeController(prefs))
     ..registerSingleton<AppLockService>(AppLockService(prefs, secureStorage))
+    ..registerSingleton<PrivacyPreferences>(PrivacyPreferences(prefs))
     ..registerSingleton<Dio>(
       createDio(tokenStorage: getIt<TokenStorage>(), session: getIt<SessionManager>()),
     );
@@ -62,6 +68,7 @@ Future<void> configureDependencies() async {
   _registerPlaces();
   _registerMap();
   _registerProfile();
+  _registerSessions();
   _registerScreens();
 
   getIt.registerSingleton<AppRouter>(AppRouter(getIt<SessionManager>(), getIt<AppLockService>()));
@@ -81,7 +88,8 @@ void _registerAuth() {
     )
     ..registerFactory<LoginCubit>(() => LoginCubit(getIt<AuthRepository>()))
     ..registerFactory<RegisterCubit>(() => RegisterCubit(getIt<AuthRepository>()))
-    ..registerFactory<ForgotPasswordCubit>(() => ForgotPasswordCubit(getIt<AuthRepository>()));
+    ..registerFactory<ForgotPasswordCubit>(() => ForgotPasswordCubit(getIt<AuthRepository>()))
+    ..registerFactory<ResetPasswordCubit>(() => ResetPasswordCubit(getIt<AuthRepository>()));
 }
 
 void _registerMemories() {
@@ -123,9 +131,19 @@ void _registerProfile() {
     );
 }
 
+void _registerSessions() {
+  getIt
+    ..registerLazySingleton<SessionsRemoteDataSource>(
+      () => Env.useMock ? MockSessionsRemoteDataSource() : SessionsRemoteDataSourceImpl(getIt<Dio>()),
+    )
+    ..registerLazySingleton<SessionsRepository>(
+      () => SessionsRepositoryImpl(getIt<SessionsRemoteDataSource>(), getIt<TokenStorage>()),
+    );
+}
+
 void _registerScreens() {
   getIt
     ..registerFactory<SplashCubit>(() => SplashCubit(getIt<AuthRepository>()))
-    ..registerFactory<HomeCubit>(() => HomeCubit(getIt<MemoriesRepository>()))
+    ..registerFactory<HomeCubit>(() => HomeCubit(getIt<MemoriesRepository>(), getIt<PlacesRepository>()))
     ..registerFactory<SettingsCubit>(() => SettingsCubit(getIt<AuthRepository>(), getIt<AppLockService>()));
 }

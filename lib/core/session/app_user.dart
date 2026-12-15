@@ -9,6 +9,7 @@ class AppUser {
     required this.email,
     this.displayName,
     this.bio,
+    this.photoUrl,
   });
 
   final String id;
@@ -16,6 +17,13 @@ class AppUser {
   final String email;
   final String? displayName;
   final String? bio;
+
+  /// The profile photo's address, as the backend returns it (may be a path
+  /// like `/uploads/...`; use `resolveMediaUrl` before showing it). Null
+  /// when the user has no photo.
+  final String? photoUrl;
+
+  bool get hasPhoto => photoUrl != null && photoUrl!.trim().isNotEmpty;
 
   /// Display name if set, otherwise the username.
   String get nameToShow {

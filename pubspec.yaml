@@ -21,6 +21,7 @@ dependencies:
   google_fonts: ^6.2.1
   image_picker: ^1.1.2
   latlong2: ^0.10.1
+  local_auth: ^3.0.3
   shared_preferences: ^2.5.3
 
 dev_dependencies:

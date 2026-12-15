@@ -57,6 +57,9 @@ class PlaceDetailsCubit extends Cubit<PlaceDetailsState> {
   final MemoriesRepository _memories;
   final String savedPlaceId;
 
+  /// How many of this place's memories the constellation shows.
+  static const int constellationLimit = 30;
+
   Future<void> load() async {
     emit(const PlaceDetailsLoading());
     final result = await _places.getSavedPlace(savedPlaceId);
@@ -66,7 +69,8 @@ class PlaceDetailsCubit extends Cubit<PlaceDetailsState> {
         emit(PlaceDetailsFailure(error));
       case ApiSuccess(:final data):
         emit(PlaceDetailsLoaded(savedPlace: data));
-        final memories = await _memories.getPage(limit: 6, placeId: data.place.id);
+        // Up to 30: each memory is a star in the place's constellation.
+        final memories = await _memories.getPage(limit: constellationLimit, placeId: data.place.id);
         if (isClosed) return;
         if (memories case ApiSuccess(data: final page)) {
           emit(PlaceDetailsLoaded(savedPlace: data, memories: page.items, memoryCount: page.total));
