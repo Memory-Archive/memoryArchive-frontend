@@ -1,0 +1,82 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../sky/sky_theme.dart';
+import 'app_map_config.dart';
+
+/// The app's map: OpenStreetMap tiles, the OSM credit, the sky's background
+/// and north-up gestures, all from [AppMapConfig]. Used by the Map screen
+/// (DAW-74) and the location picker (DAW-50); each adds its own layers
+/// (markers, a pin) through [children].
+///
+/// It opens on [initialCenter] at [initialZoom], or fits [initialCameraFit]
+/// when one is given (the Map screen fits its markers). For "the phone's
+/// position, else Cairo", pass the center from `MapStartLocation.resolve`.
+class AppMap extends StatelessWidget {
+  const AppMap({
+    super.key,
+    this.initialCenter = AppMapConfig.fallbackCenter,
+    this.initialZoom = AppMapConfig.initialZoom,
+    this.initialCameraFit,
+    this.mapController,
+    this.onTap,
+    this.onPositionChanged,
+    this.children = const [],
+  });
+
+  final LatLng initialCenter;
+  final double initialZoom;
+  final CameraFit? initialCameraFit;
+
+  /// To move the camera from outside, e.g. a "my location" button.
+  final MapController? mapController;
+
+  /// A tap on the map, with the point tapped (e.g. to drop a pin).
+  final TapCallback? onTap;
+
+  /// Every camera move (e.g. to read the point under a centre pin).
+  final PositionCallback? onPositionChanged;
+
+  /// Layers drawn over the tiles and under the OSM credit.
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SkyTokens.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        var options = _options(tokens, initialCenter, initialZoom);
+        final fit = initialCameraFit;
+        final size = constraints.biggest;
+        if (fit != null && size.isFinite && !size.isEmpty) {
+          // flutter_map applies `initialCameraFit` only after its first frame,
+          // which it draws (and loads tiles for) at the initial center and
+          // zoom. Fitting here makes that first frame the fitted view, so no
+          // tiles are fetched for a view nobody sees.
+          final fitted = fit.fit(MapCamera.initialCamera(options).withNonRotatedSize(size));
+          options = _options(tokens, fitted.center, fitted.zoom);
+        }
+        return FlutterMap(
+          mapController: mapController,
+          options: options,
+          children: [
+            TileLayer(urlTemplate: AppMapConfig.tileUrl, userAgentPackageName: AppMapConfig.userAgentPackageName),
+            ...children,
+            SimpleAttributionWidget(source: const Text(AppMapConfig.attribution), backgroundColor: tokens.card),
+          ],
+        );
+      },
+    );
+  }
+
+  MapOptions _options(SkyTokens tokens, LatLng center, double zoom) => MapOptions(
+        initialCenter: center,
+        initialZoom: zoom,
+        initialCameraFit: initialCameraFit,
+        backgroundColor: tokens.day ? Sky.dayBg : Sky.bg,
+        interactionOptions: const InteractionOptions(flags: AppMapConfig.interactionFlags),
+        onTap: onTap,
+        onPositionChanged: onPositionChanged,
+      );
+}

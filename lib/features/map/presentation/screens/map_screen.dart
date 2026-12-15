@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/map/app_map.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/sky/sky_page.dart';
 import '../../../../core/sky/sky_theme.dart';
@@ -14,15 +15,6 @@ import '../../domain/entities/map_place.dart';
 import '../cubit/map_cubit.dart';
 import '../widgets/map_place_marker.dart';
 import '../widgets/map_place_sheet.dart';
-
-/// OpenStreetMap tiles (free, no key). OSM's tile policy asks for a real
-/// User-Agent, which flutter_map builds from this package name.
-const String _tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const String _userAgentPackageName = 'com.dawenha.app';
-
-/// Where the map opens when there are no places: Egypt.
-const LatLng _defaultCenter = LatLng(26.8, 30.8);
-const double _defaultZoom = 5;
 
 /// Map of my places. Needs a [MapCubit] above it (see the router).
 class MapScreen extends StatelessWidget {
@@ -41,8 +33,8 @@ class MapScreen extends StatelessWidget {
               onAction: context.read<MapCubit>().load,
             ),
           ),
-        MapStatus.empty => const _MapView(places: []),
-        MapStatus.loaded => _MapView(places: state.places),
+        MapStatus.empty => _MapView(places: const [], center: state.center),
+        MapStatus.loaded => _MapView(places: state.places, center: state.center),
       },
     );
   }
@@ -103,9 +95,12 @@ class _TopBar extends StatelessWidget {
 }
 
 class _MapView extends StatelessWidget {
-  const _MapView({required this.places});
+  const _MapView({required this.places, required this.center});
 
   final List<MapPlace> places;
+
+  /// Where the map opens when there are no markers to fit.
+  final LatLng center;
 
   @override
   Widget build(BuildContext context) {
@@ -116,25 +111,19 @@ class _MapView extends StatelessWidget {
       backgroundColor: tokens.day ? Sky.dayBg : Sky.bg,
       body: Stack(
         children: [
-          FlutterMap(
+          AppMap(
             // A new list (after a reload) builds a new map, so the camera fits
             // the new markers.
             key: ObjectKey(places),
-            options: MapOptions(
-              initialCenter: _defaultCenter,
-              initialZoom: _defaultZoom,
-              initialCameraFit: points.isEmpty
-                  ? null
-                  : CameraFit.coordinates(
-                      coordinates: points,
-                      padding: const EdgeInsets.fromLTRB(48, 140, 48, 120),
-                      maxZoom: 14,
-                    ),
-              backgroundColor: tokens.day ? Sky.dayBg : Sky.bg,
-              interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
-            ),
+            initialCenter: center,
+            initialCameraFit: points.isEmpty
+                ? null
+                : CameraFit.coordinates(
+                    coordinates: points,
+                    padding: const EdgeInsets.fromLTRB(48, 140, 48, 120),
+                    maxZoom: 14,
+                  ),
             children: [
-              TileLayer(urlTemplate: _tileUrl, userAgentPackageName: _userAgentPackageName),
               MarkerLayer(
                 markers: [
                   for (final place in places)
@@ -145,10 +134,6 @@ class _MapView extends StatelessWidget {
                       child: MapPlaceMarker(place: place, onTap: () => _openPlace(context, place)),
                     ),
                 ],
-              ),
-              SimpleAttributionWidget(
-                source: const Text('OpenStreetMap contributors'),
-                backgroundColor: tokens.card,
               ),
             ],
           ),
