@@ -17,6 +17,7 @@ import '../../../../core/sky/sky_widgets.dart';
 import '../../../memories/domain/entities/memory.dart';
 import '../../../memories/domain/repositories/memories_repository.dart';
 import '../../domain/entities/place.dart';
+import '../../domain/entities/then_now_pair.dart';
 import '../../domain/repositories/places_repository.dart';
 import '../cubit/place_details_cubit.dart';
 
@@ -378,6 +379,9 @@ class _DetailsState extends State<_Details> {
     final panel = tokens.day ? const Color(0xEBFFFFFF) : const Color(0xD90D161E);
     final firstDate = _nodes.isEmpty ? null : _nodes.first.memory.memoryDate;
     final lastDate = _nodes.isEmpty ? null : _nodes.last.memory.memoryDate;
+    // Then & Now is only offered when the app can make one by itself: photos
+    // here from at least two memories on different days (ThenNowPair).
+    final hasThenNow = ThenNowPair.find(state.memories, placeId: place.id) != null;
 
     final subtitle = switch ((state.memoryCount, _nodes.length)) {
       (null, 0) => 'Memories will show here once the server sends them.',
@@ -515,14 +519,16 @@ class _DetailsState extends State<_Details> {
                         onPressed: () => context.push(AppRoutes.createMemoryAtPlacePath(place.id, place.name)),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: GhostButton(
-                        label: '⟷ Then & now',
-                        expand: true,
-                        onPressed: () => context.push(AppRoutes.thenNowPath(saved.id)),
+                    if (hasThenNow) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: GhostButton(
+                          label: '⟷ Then & now',
+                          expand: true,
+                          onPressed: () => context.push(AppRoutes.thenNowPath(saved.id)),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
                 if (_nodes.length > 1) ...[

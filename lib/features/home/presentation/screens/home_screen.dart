@@ -629,6 +629,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ? '${_focus!.count} ${_focus!.count == 1 ? 'STAR' : 'STARS'}'
             : '$starCount ${starCount == 1 ? 'STAR' : 'STARS'} · $placeCount ${placeCount == 1 ? 'PLACE' : 'PLACES'}';
         final onThisDay = loaded?.onThisDay;
+        final thenNow = loaded?.thenNow;
         final user = getIt<SessionManager>().user;
         return SkyPage(
           controller: _sky,
@@ -778,6 +779,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   right: 16,
                   bottom: 140,
                   child: _OnThisDayCard(memory: onThisDay, onTap: () => _open(AppRoutes.memoryDetailsPath(onThisDay.id))),
+                ),
+              // Then & Now, made by the app like "On this day". Sits above
+              // the "On this day" card when both show.
+              if (thenNow != null && !orbit && _pending == null && _selected == null)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: onThisDay == null ? 140 : 240,
+                  child: _ThenNowCard(thenNow: thenNow, onTap: () => _open(AppRoutes.thenNowPath(thenNow.savedPlaceId))),
                 ),
             ],
           ),
@@ -968,6 +978,84 @@ class _OnThisDayCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     [AppDateFormat.shortDate(memory.memoryDate), if (memory.placeName != null) memory.placeName!].join(' · '),
+                    style: Sky.body2(size: 12, color: tokens.muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "⟷ Then & now · 3 years apart": the oldest and newest photo at a place,
+/// found by the app (ThenNowPair). Opens the Then & Now screen.
+class _ThenNowCard extends StatelessWidget {
+  const _ThenNowCard({required this.thenNow, required this.onTap});
+
+  final HomeThenNow thenNow;
+  final VoidCallback onTap;
+
+  static const _sepia = ColorFilter.matrix([
+    .70, .45, .11, 0, 0, //
+    .27, .73, .10, 0, 0, //
+    .21, .40, .52, 0, 0, //
+    0, 0, 0, 1, 0,
+  ]);
+
+  String get _apart {
+    final pair = thenNow.pair;
+    final years = AppDateFormat.yearsAgo(pair.then.date, pair.now.date);
+    if (years >= 1) return years == 1 ? '1 YEAR APART' : '$years YEARS APART';
+    final months = (pair.now.date.year - pair.then.date.year) * 12 + pair.now.date.month - pair.then.date.month;
+    if (months >= 2) return '$months MONTHS APART';
+    final days = pair.gap.inDays;
+    if (days >= 14) return '${(days / 7).round()} WEEKS APART';
+    return days <= 1 ? '1 DAY APART' : '$days DAYS APART';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SkyTokens.of(context);
+    final pair = thenNow.pair;
+    Widget thumb(String url, {bool sepia = false}) {
+      final image = AppImage(url, width: 44, height: 64);
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: SizedBox(width: 44, height: 64, child: sepia ? ColorFiltered(colorFilter: _sepia, child: image) : image),
+      );
+    }
+
+    return Rise(
+      delay: const Duration(milliseconds: 400),
+      child: GlassCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(12),
+        radius: 18,
+        color: tokens.accent.withValues(alpha: .08),
+        child: Row(
+          children: [
+            thumb(pair.then.url, sepia: true),
+            const SizedBox(width: 4),
+            thumb(pair.now.url),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('⟷ THEN & NOW · $_apart', style: Sky.label(color: tokens.accent).copyWith(fontSize: 11, letterSpacing: 11 * .14)),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Same spot, ${thenNow.placeName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Sky.heading(size: 18, color: tokens.fg, height: 1.15).copyWith(fontWeight: FontWeight.w700, letterSpacing: -.3),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${AppDateFormat.shortMonthYear(pair.then.date)} → ${AppDateFormat.shortMonthYear(pair.now.date)}',
                     style: Sky.body2(size: 12, color: tokens.muted),
                   ),
                 ],

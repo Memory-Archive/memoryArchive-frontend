@@ -132,6 +132,6 @@ void _registerSessions() {
 void _registerScreens() {
   getIt
     ..registerFactory<SplashCubit>(() => SplashCubit(getIt<AuthRepository>()))
-    ..registerFactory<HomeCubit>(() => HomeCubit(getIt<MemoriesRepository>()))
+    ..registerFactory<HomeCubit>(() => HomeCubit(getIt<MemoriesRepository>(), getIt<PlacesRepository>()))
     ..registerFactory<SettingsCubit>(() => SettingsCubit(getIt<AuthRepository>(), getIt<AppLockService>()));
 }

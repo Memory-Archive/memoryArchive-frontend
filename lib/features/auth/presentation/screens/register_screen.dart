@@ -182,7 +182,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       SkyField(
                         label: 'Username',
                         controller: _username,
-                        hint: 'rama.s',
+                        hint: 'e.g. starry.nights',
                         helper: '3 to 30 characters: letters, numbers, dots and underscores',
                         textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.newUsername],
