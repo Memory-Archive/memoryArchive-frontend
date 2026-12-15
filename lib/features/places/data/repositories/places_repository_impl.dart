@@ -1,7 +1,10 @@
+import '../../../../core/media/picked_photo.dart';
+import '../../../../core/networking/api_error.dart';
 import '../../../../core/networking/api_result.dart';
 import '../../../../core/networking/paged.dart';
 import '../../../../core/networking/safe_api_call.dart';
 import '../../domain/entities/place.dart';
+import '../../domain/entities/place_cover.dart';
 import '../../domain/repositories/places_repository.dart';
 import '../data_sources/places_remote_data_source.dart';
 
@@ -74,6 +77,31 @@ class PlacesRepositoryImpl implements PlacesRepository {
         await _remote.deleteSavedPlace(id);
         return true;
       });
+
+  @override
+  Future<ApiResult<SavedPlace>> uploadCover(
+    String savedPlaceId,
+    PickedPhoto photo, {
+    void Function(double progress)? onProgress,
+  }) async {
+    final result = await safeApiCall(() => _remote.uploadCover(savedPlaceId, photo, onProgress: onProgress));
+    if (result case ApiFailure(:final error)) return ApiFailure(_coverError(error));
+    return result;
+  }
+
+  /// Clear messages for the cover upload's errors. The backend's own 400
+  /// messages (wrong type, not an image) are already readable and kept.
+  static ApiError _coverError(ApiError error) => switch (error) {
+        // 413 from multer or a proxy in front of the server.
+        ApiError(statusCode: 413) => error.copyWith(message: PlaceCover.tooBigMessage),
+        ApiError(type: ApiErrorType.notImplemented) => error.copyWith(message: 'Cover photos are coming soon.'),
+        ApiError(type: ApiErrorType.notFound) =>
+          error.copyWith(message: "This place isn't in your list any more, so its cover can't be changed."),
+        ApiError(type: ApiErrorType.unauthorized) => error.copyWith(message: 'Your session has ended. Log in again to upload the cover.'),
+        // A 503 keeps the backend's own "busy, try again in a moment".
+        ApiError(type: ApiErrorType.server, :final statusCode) when statusCode != 503 => error.copyWith(message: "The cover couldn't be uploaded. Please try again."),
+        _ => error,
+      };
 
   static String? _orNull(String? text) {
     final value = text?.trim();

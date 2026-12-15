@@ -46,6 +46,7 @@ class SavedPlace {
     this.targetDate,
     this.isFavourite = false,
     this.createdAt,
+    this.coverUrl,
   });
 
   final String id;
@@ -56,9 +57,16 @@ class SavedPlace {
   final bool isFavourite;
   final DateTime? createdAt;
 
+  /// The cover photo uploaded with `PUT /saved-places/:id/cover` (DAW-143):
+  /// a public HTTPS URL, or null when the place has no cover. Only the
+  /// owner's own saved places are ever returned, so it's always theirs.
+  final String? coverUrl;
+
   String get name => place.name;
 
-  SavedPlace copyWith({PlaceStatus? status, String? notes, bool? isFavourite}) => SavedPlace(
+  bool get hasCover => coverUrl != null && coverUrl!.trim().isNotEmpty;
+
+  SavedPlace copyWith({PlaceStatus? status, String? notes, bool? isFavourite, String? coverUrl}) => SavedPlace(
         id: id,
         place: place,
         status: status ?? this.status,
@@ -66,6 +74,7 @@ class SavedPlace {
         targetDate: targetDate,
         isFavourite: isFavourite ?? this.isFavourite,
         createdAt: createdAt,
+        coverUrl: coverUrl ?? this.coverUrl,
       );
 }
 

@@ -1,4 +1,7 @@
+import 'package:dio/dio.dart';
+
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/media/picked_photo.dart';
 import '../../../../core/networking/mock_http_error.dart';
 import '../../../../core/networking/paged.dart';
 import '../../domain/entities/place.dart';
@@ -22,6 +25,7 @@ class MockPlacesRemoteDataSource implements PlacesRemoteDataSource {
       notes: 'Go before 9 when the tour buses arrive. The café on the left has the best view.',
       isFavourite: true,
       createdAt: DateTime(2023, 11, 15),
+      coverUrl: _sampleCovers[0],
     ),
     SavedPlace(id: 'mock-saved-2', place: _places[1], status: PlaceStatus.visited, createdAt: DateTime(2024, 5, 2)),
     SavedPlace(id: 'mock-saved-3', place: _places[2], status: PlaceStatus.planned, isFavourite: true, createdAt: DateTime(2026, 1, 9)),
@@ -111,6 +115,7 @@ class MockPlacesRemoteDataSource implements PlacesRemoteDataSource {
       targetDate: old.targetDate,
       isFavourite: body.containsKey('isFavourite') ? body['isFavourite'] as bool : old.isFavourite,
       createdAt: old.createdAt,
+      coverUrl: old.coverUrl,
     );
     _saved[index] = updated;
     return updated;
@@ -120,6 +125,61 @@ class MockPlacesRemoteDataSource implements PlacesRemoteDataSource {
   Future<void> deleteSavedPlace(String id) async {
     await mockDelay(300);
     _saved.removeWhere((s) => s.id == id);
+  }
+
+  /// The mock can't serve the picked file, so a cover is one of the bundled
+  /// photos (a different one each time, so the change is visible).
+  static const List<String> _sampleCovers = [
+    'assets/images/sample_memory_1.jpeg',
+    'assets/images/sample_memory_2.jpeg',
+    'assets/images/sample_memory_3.jpeg',
+  ];
+  int _nextCover = 1;
+
+  /// Pretends to upload in 10 steps. Error paths, to try without a backend:
+  /// a file named `fail...` gives a 500, `offline...` a network error,
+  /// `toobig...` the backend's 413, `cloud...` its 502 (Cloudinary failed)
+  /// and `busy...` its 503 with `Retry-After: 5`. Nothing is sent anywhere.
+  @override
+  Future<SavedPlace> uploadCover(String id, PickedPhoto photo, {void Function(double progress)? onProgress}) async {
+    final path = ApiEndpoints.savedPlaceCover(id);
+    // On the web, image_picker renames a resized photo to `scaled_<name>`.
+    final name = photo.name.toLowerCase().replaceFirst(RegExp('^scaled_'), '');
+    for (var step = 1; step <= 10; step++) {
+      await mockDelay(120);
+      onProgress?.call(step / 10);
+      if (step == 4 && name.startsWith('offline')) {
+        throw DioException(
+          requestOptions: RequestOptions(path: path),
+          type: DioExceptionType.connectionError,
+        );
+      }
+    }
+    if (name.startsWith('fail')) throw mockHttpError(path, 500, {'message': 'Internal server error'});
+    if (name.startsWith('toobig')) {
+      throw mockHttpError(path, 413, {'message': 'File too large', 'details': {'field': 'cover'}});
+    }
+    if (name.startsWith('cloud')) throw mockHttpError(path, 502, {'message': 'Photo upload failed, please try again'});
+    if (name.startsWith('busy')) {
+      final request = RequestOptions(path: path);
+      throw DioException(
+        requestOptions: request,
+        type: DioExceptionType.badResponse,
+        response: Response<dynamic>(
+          requestOptions: request,
+          statusCode: 503,
+          data: {'message': 'This item is busy right now. Please try again in a moment.'},
+          headers: Headers.fromMap({
+            'retry-after': ['5'],
+          }),
+        ),
+      );
+    }
+    final index = _saved.indexWhere((s) => s.id == id);
+    final old = _find(id);
+    final updated = old.copyWith(coverUrl: _sampleCovers[_nextCover++ % _sampleCovers.length]);
+    _saved[index] = updated;
+    return updated;
   }
 
   SavedPlace _find(String id) => _saved.firstWhere(

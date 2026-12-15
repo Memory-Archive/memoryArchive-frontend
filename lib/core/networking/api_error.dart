@@ -110,11 +110,12 @@ class ApiError {
       message: message,
       statusCode: statusCode,
       fieldErrors: fields,
-      retryAfter: type == ApiErrorType.tooManyRequests ? retryAfter : null,
+      // 429, and the backend's 503 "busy" (it sends `Retry-After: 5`).
+      retryAfter: (type == ApiErrorType.tooManyRequests || statusCode == 503) ? retryAfter : null,
     );
   }
 
-  /// How long to wait after a 429, from `Retry-After` (seconds) or the
+  /// How long to wait after a 429 or 503, from `Retry-After` (seconds) or the
   /// `RateLimit-Reset` header that express-rate-limit sends.
   static Duration? _readRetryAfter(Headers headers) {
     final retryAfter = headers.value('retry-after')?.trim();
@@ -144,7 +145,7 @@ class ApiError {
   final int? statusCode;
   final Map<String, String> fieldErrors;
 
-  /// 429 only: how long the server asked to wait, if it said.
+  /// 429 and 503 only: how long the server asked to wait, if it said.
   final Duration? retryAfter;
 
   /// Message for one form field, or null.

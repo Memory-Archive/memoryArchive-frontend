@@ -19,7 +19,9 @@ import '../../../memories/domain/repositories/memories_repository.dart';
 import '../../domain/entities/place.dart';
 import '../../domain/entities/then_now_pair.dart';
 import '../../domain/repositories/places_repository.dart';
+import '../cubit/place_cover_cubit.dart';
 import '../cubit/place_details_cubit.dart';
+import '../widgets/place_cover.dart';
 
 /// Place details: the place's memories are an elastic constellation. Drag a
 /// star and the links stretch and spring back; tap one to bloom its photo
@@ -33,40 +35,52 @@ class PlaceDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => PlaceDetailsCubit(getIt<PlacesRepository>(), getIt<MemoriesRepository>(), placeId)..load(),
-      child: BlocConsumer<PlaceDetailsCubit, PlaceDetailsState>(
-        listener: (context, state) {
-          if (state is PlaceDetailsLoaded) {
-            if (state.message != null) showSkyToast(context, state.message!);
-            if (state.removed) context.go(AppRoutes.places);
-          }
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => PlaceDetailsCubit(getIt<PlacesRepository>(), getIt<MemoriesRepository>(), placeId)..load()),
+        BlocProvider(create: (_) => PlaceCoverCubit(getIt<PlacesRepository>(), placeId)),
+      ],
+      child: BlocListener<PlaceCoverCubit, PlaceCoverState>(
+        // A new cover shows on this screen straight away; the Places list
+        // and Favourites reload when the user goes back to them.
+        listenWhen: (a, b) => a.status != b.status && b.status == CoverUploadStatus.success,
+        listener: (context, cover) {
+          final updated = cover.savedPlace;
+          if (updated != null) context.read<PlaceDetailsCubit>().coverUpdated(updated);
         },
-        builder: (context, state) => switch (state) {
-          PlaceDetailsLoading() => SkyPage(child: const Center(child: SkyLoader())),
-          PlaceDetailsFailure(:final error) => SkyPage(
-              child: Padding(
-                padding: const EdgeInsets.all(22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SkyTopBar(fallbackRoute: AppRoutes.places),
-                    const Spacer(),
-                    error.isNotImplemented
-                        ? const SkyMessage(title: 'Coming soon', message: "Place details will open once the server's saved places are ready.")
-                        : SkyMessage(
-                            title: "This place didn't load",
-                            message: error.message,
-                            action: 'Try again',
-                            onAction: () => context.read<PlaceDetailsCubit>().load(),
-                          ),
-                    const Spacer(),
-                  ],
+        child: BlocConsumer<PlaceDetailsCubit, PlaceDetailsState>(
+          listener: (context, state) {
+            if (state is PlaceDetailsLoaded) {
+              if (state.message != null) showSkyToast(context, state.message!);
+              if (state.removed) context.go(AppRoutes.places);
+            }
+          },
+          builder: (context, state) => switch (state) {
+            PlaceDetailsLoading() => SkyPage(child: const Center(child: SkyLoader())),
+            PlaceDetailsFailure(:final error) => SkyPage(
+                child: Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SkyTopBar(fallbackRoute: AppRoutes.places),
+                      const Spacer(),
+                      error.isNotImplemented
+                          ? const SkyMessage(title: 'Coming soon', message: "Place details will open once the server's saved places are ready.")
+                          : SkyMessage(
+                              title: "This place didn't load",
+                              message: error.message,
+                              action: 'Try again',
+                              onAction: () => context.read<PlaceDetailsCubit>().load(),
+                            ),
+                      const Spacer(),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          PlaceDetailsLoaded loaded => _Details(state: loaded),
-        },
+            PlaceDetailsLoaded loaded => _Details(state: loaded),
+          },
+        ),
       ),
     );
   }
@@ -449,22 +463,38 @@ class _DetailsState extends State<_Details> {
                   ],
                 ),
                 const SizedBox(height: 10),
+                // Full width, as before covers: a long word must not break.
                 Text(place.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: Sky.heading(size: 48, color: tokens.fg, height: .95)),
                 const SizedBox(height: 6),
-                if (subtitle != null)
-                  Text(subtitle, style: Sky.body2(size: 13, color: tokens.muted))
-                else
-                  Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: '$_shown', style: TextStyle(color: tokens.accent)),
-                      TextSpan(text: ' of $total ${total == 1 ? 'star' : 'stars'} lit · ${_when(_time)}'),
-                    ]),
-                    style: Sky.body2(size: 13, color: tokens.muted),
-                  ),
-                if (saved.notes != null && saved.notes!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(saved.notes!, maxLines: 2, overflow: TextOverflow.ellipsis, style: Sky.body2(size: 13, color: tokens.body)),
-                ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (subtitle != null)
+                            Text(subtitle, style: Sky.body2(size: 13, color: tokens.muted))
+                          else
+                            Text.rich(
+                              TextSpan(children: [
+                                TextSpan(text: '$_shown', style: TextStyle(color: tokens.accent)),
+                                TextSpan(text: ' of $total ${total == 1 ? 'star' : 'stars'} lit · ${_when(_time)}'),
+                              ]),
+                              style: Sky.body2(size: 13, color: tokens.muted),
+                            ),
+                          if (saved.notes != null && saved.notes!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(saved.notes!, maxLines: 2, overflow: TextOverflow.ellipsis, style: Sky.body2(size: 13, color: tokens.body)),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    PlaceCoverTile(coverUrl: saved.coverUrl, size: 72),
+                  ],
+                ),
+                const PlaceCoverStatus(),
               ],
             ),
           ),
