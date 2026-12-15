@@ -18,20 +18,31 @@ import '../../../../core/widgets/app_bottom_nav.dart';
 import '../../../../core/widgets/app_image.dart';
 import '../../../memories/domain/entities/memory.dart';
 import '../../../memories/domain/repositories/memories_repository.dart';
+import '../cubit/memory_search_cubit.dart';
 import '../cubit/timeline_cubit.dart';
+import '../widgets/memory_search_results.dart';
 
 /// Timeline: "Fly through time". Memories hang in depth, newest nearest;
 /// drag up or scroll to fly back through the years, tap a card to see it,
 /// and use the year rail to jump. Loads 20 at a time as you fly
 /// (`GET /memories?page=`).
+///
+/// The search box under the title searches memories by meaning
+/// (`GET /memories/search`); while it has text, the results replace the
+/// timeline. [startSearch] opens with the box focused (Home's search button).
 class TimelineScreen extends StatelessWidget {
-  const TimelineScreen({super.key});
+  const TimelineScreen({super.key, this.startSearch = false});
+
+  final bool startSearch;
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => TimelineCubit(getIt<MemoriesRepository>())..load(),
-      child: const _TimelineView(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => TimelineCubit(getIt<MemoriesRepository>())..load()),
+        BlocProvider(create: (_) => MemorySearchCubit(getIt<MemoriesRepository>())),
+      ],
+      child: _TimelineView(startSearch: startSearch),
     );
   }
 }
@@ -58,7 +69,9 @@ class _Hit {
 }
 
 class _TimelineView extends StatefulWidget {
-  const _TimelineView();
+  const _TimelineView({required this.startSearch});
+
+  final bool startSearch;
 
   @override
   State<_TimelineView> createState() => _TimelineViewState();
@@ -69,6 +82,8 @@ class _TimelineViewState extends State<_TimelineView> {
 
   final _sky = SkyController();
   final _images = SkyImages();
+  final _searchText = TextEditingController();
+  final _searchFocus = FocusNode();
   final _rand = math.Random(13);
   List<_Item> _items = [];
   final List<double> _wobs = [];
@@ -82,6 +97,9 @@ class _TimelineViewState extends State<_TimelineView> {
   Memory? _selected;
   int? _year;
 
+  /// Search results are showing: the cards aren't drawn and can't be tapped.
+  bool _searching = false;
+
   @override
   void initState() {
     super.initState();
@@ -89,13 +107,31 @@ class _TimelineViewState extends State<_TimelineView> {
       GhostHint(GhostKind.drag, [() => _sky.at(195, 660), () => _sky.at(195, 330)], label: 'fly back'),
       GhostHint(GhostKind.tap, [() => _hits.isEmpty ? null : _hits.first.rect.center], label: 'open'),
     ]);
+    _searchFocus.addListener(_onSearchFocus);
+    if (widget.startSearch) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchFocus.requestFocus();
+      });
+    }
   }
+
+  void _onSearchFocus() => setState(() {});
 
   @override
   void dispose() {
+    _searchFocus.removeListener(_onSearchFocus);
+    _searchText.dispose();
+    _searchFocus.dispose();
     _images.dispose();
     _sky.dispose();
     super.dispose();
+  }
+
+  /// "Cancel": empty the box and bring the timeline back.
+  void _cancelSearch() {
+    _searchText.clear();
+    _searchFocus.unfocus();
+    context.read<MemorySearchCubit>().clear();
   }
 
   void _build(List<Memory> memories) {
@@ -197,6 +233,10 @@ class _TimelineViewState extends State<_TimelineView> {
 
     final cx = size.width / 2, cy = sky.ay(400);
     final accent = day ? Sky.dayStar : Sky.mint;
+    if (_searching) {
+      _hits = [];
+      return;
+    }
     canvas.drawLine(Offset(cx, cy), Offset(cx, size.height), Paint()..color = accent.withValues(alpha: .25));
 
     final visible = _items.where((it) => it.z - _cam > 30 && it.z - _cam < 2400).toList()..sort((a, b) => b.z.compareTo(a.z));
@@ -268,11 +308,14 @@ class _TimelineViewState extends State<_TimelineView> {
   @override
   Widget build(BuildContext context) {
     final tokens = SkyTokens.of(context);
+    final search = context.watch<MemorySearchCubit>().state;
+    _searching = search.active;
     return BlocBuilder<TimelineCubit, TimelineState>(
       builder: (context, state) {
         if (state.status == TimelineStatus.loaded) _build(state.memories);
         final count = state.memories.length;
         final years = _years;
+        final searching = search.active;
         return SkyPage(
           controller: _sky,
           layers: [_paint],
@@ -309,10 +352,60 @@ class _TimelineViewState extends State<_TimelineView> {
                   ),
                 ),
               ),
-              if (years.length > 1)
+              Positioned(
+                left: 22,
+                right: 22,
+                top: 100,
+                bottom: searching ? skyNavSpace : null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SkyField(
+                      controller: _searchText,
+                      focusNode: _searchFocus,
+                      hint: 'Search your memories…',
+                      keyboardType: TextInputType.text,
+                      textInputAction: TextInputAction.search,
+                      textCapitalization: TextCapitalization.sentences,
+                      maxLength: MemorySearchCubit.maxLength,
+                      autovalidate: false,
+                      onChanged: (text) {
+                        context.read<MemorySearchCubit>().type(text);
+                        if (_selected != null) setState(() => _selected = null);
+                      },
+                      onSubmitted: (_) => context.read<MemorySearchCubit>().submit(),
+                      suffix: Padding(
+                        padding: const EdgeInsets.only(right: 14),
+                        child: Center(
+                          widthFactor: 1,
+                          child: searching || _searchFocus.hasFocus
+                              ? SkyLink(label: 'Cancel', onTap: _cancelSearch, size: 13)
+                              : ExcludeSemantics(child: SkyIconView(SkyIcon.search, color: tokens.muted, size: 20)),
+                        ),
+                      ),
+                    ),
+                    if (searching) ...[
+                      const SizedBox(height: 10),
+                      SearchYearChips(
+                        years: (state.years.toList()..sort((a, b) => b.compareTo(a))).take(8).toList(),
+                        selected: search.year,
+                        onSelect: context.read<MemorySearchCubit>().setYear,
+                      ),
+                      Expanded(
+                        child: MemorySearchResults(
+                          state: search,
+                          onRetry: context.read<MemorySearchCubit>().retry,
+                          onOpen: (hit) => context.push(AppRoutes.memoryDetailsPath(hit.memory.id)),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (years.length > 1 && !searching)
                 Positioned(
                   right: 10,
-                  top: 120,
+                  top: 170,
                   bottom: 120,
                   width: 56,
                   child: Column(
@@ -341,7 +434,7 @@ class _TimelineViewState extends State<_TimelineView> {
                     ],
                   ),
                 ),
-              if (state.status == TimelineStatus.loading) const Center(child: SkyLoader()),
+              if (!searching && state.status == TimelineStatus.loading) const Center(child: SkyLoader()),
               if (state.status == TimelineStatus.failure)
                 Positioned(
                   left: 24,
@@ -354,7 +447,7 @@ class _TimelineViewState extends State<_TimelineView> {
                     onAction: () => context.read<TimelineCubit>().load(),
                   ),
                 ),
-              if (state.status == TimelineStatus.comingSoon)
+              if (!searching && state.status == TimelineStatus.comingSoon)
                 const Positioned(
                   left: 24,
                   right: 24,
@@ -364,7 +457,7 @@ class _TimelineViewState extends State<_TimelineView> {
                     message: 'Your timeline will fill up here as soon as saving memories is ready.',
                   ),
                 ),
-              if (state.status == TimelineStatus.loaded && count == 0)
+              if (!searching && state.status == TimelineStatus.loaded && count == 0)
                 Positioned(
                   left: 24,
                   right: 24,
@@ -376,7 +469,7 @@ class _TimelineViewState extends State<_TimelineView> {
                     onAction: () => context.push(AppRoutes.createMemory),
                   ),
                 ),
-              if (_selected != null)
+              if (!searching && _selected != null)
                 Positioned(
                   left: 16,
                   right: 16,

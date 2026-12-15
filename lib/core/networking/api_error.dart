@@ -153,6 +153,11 @@ class ApiError {
 
   bool get isNotImplemented => type == ApiErrorType.notImplemented;
   bool get isRateLimited => type == ApiErrorType.tooManyRequests;
+
+  /// The AI service can't answer (503), or the route isn't on this server
+  /// yet (501 / 404). Search and picks show [AppStrings.aiUnavailable].
+  bool get isServiceUnavailable =>
+      statusCode == 503 || type == ApiErrorType.notImplemented || type == ApiErrorType.notFound;
   bool get isConnectionProblem =>
       type == ApiErrorType.network || type == ApiErrorType.timeout;
 

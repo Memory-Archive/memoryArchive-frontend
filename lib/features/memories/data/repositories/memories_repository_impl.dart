@@ -4,6 +4,7 @@ import '../../../../core/networking/api_result.dart';
 import '../../../../core/networking/paged.dart';
 import '../../../../core/networking/safe_api_call.dart';
 import '../../domain/entities/memory.dart';
+import '../../domain/entities/memory_search_hit.dart';
 import '../../domain/repositories/memories_repository.dart';
 import '../data_sources/memories_remote_data_source.dart';
 import '../models/memory_dto.dart';
@@ -47,6 +48,18 @@ class MemoriesRepositoryImpl implements MemoriesRepository {
   Future<ApiResult<List<Memory>>> getOnThisDay() => safeApiCall(() async {
         final items = await _remote.getOnThisDay(AppDateFormat.apiDate(DateTime.now()));
         return [for (final dto in items) dto.toEntity()];
+      });
+
+  @override
+  Future<ApiResult<List<MemorySearchHit>>> search(String query, {DateTime? from, DateTime? to, int limit = 20}) =>
+      safeApiCall(() async {
+        final results = await _remote.search(
+          query.trim(),
+          from: from == null ? null : AppDateFormat.apiDate(from),
+          to: to == null ? null : AppDateFormat.apiDate(to),
+          limit: limit,
+        );
+        return [for (final (dto, score) in results) MemorySearchHit(memory: dto.toEntity(), score: score)];
       });
 
   @override

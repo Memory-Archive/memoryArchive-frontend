@@ -109,6 +109,37 @@ class MockMemoriesRemoteDataSource implements MemoriesRemoteDataSource {
       ..sort((a, b) => b.memoryDate.compareTo(a.memoryDate));
   }
 
+  /// `USE_MOCK=true`: a word match over title, note and place stands in for
+  /// the AI's meaning match. The score goes from .80 to .97 with the share of
+  /// words found.
+  @override
+  Future<List<(MemoryDto, double?)>> search(String query, {String? from, String? to, int limit = 20}) async {
+    await mockDelay(500);
+    final words = query
+        .toLowerCase()
+        .split(RegExp(r'[^a-z0-9\u0600-\u06FF]+'))
+        .where((w) => w.length >= 3 && !_searchIgnored.contains(w))
+        .toSet();
+    if (words.isEmpty) return const [];
+    final fromDate = from == null ? null : DateTime.parse(from);
+    final toDate = to == null ? null : DateTime.parse(to);
+    final hits = <(MemoryDto, double?)>[];
+    for (final m in _memories) {
+      if (fromDate != null && m.memoryDate.isBefore(fromDate)) continue;
+      if (toDate != null && m.memoryDate.isAfter(toDate)) continue;
+      final text = [m.title, m.description, m.placeName, m.placeAddress, ...m.tags].whereType<String>().join(' ').toLowerCase();
+      final found = words.where(text.contains).length;
+      if (found > 0) hits.add((m, .80 + .17 * found / words.length));
+    }
+    hits.sort((a, b) => b.$2!.compareTo(a.$2!));
+    return hits.take(limit).toList();
+  }
+
+  static const Set<String> _searchIgnored = {
+    'the', 'and', 'with', 'when', 'where', 'what', 'was', 'were', 'did', 'that', 'this', 'from', 'for', 'our', 'all',
+    'memories', 'memory', 'times', 'time', 'some', 'like', 'felt', 'feel',
+  };
+
   @override
   Future<MemoryDto> getById(String id) async {
     await mockDelay(300);

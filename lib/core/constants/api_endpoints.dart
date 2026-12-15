@@ -41,6 +41,12 @@ abstract final class ApiEndpoints {
   /// Memories from this month and day in earlier years (`?date=YYYY-MM-DD`,
   /// the phone's local today). Response: `{ date, items }`.
   static const String memoriesOnThisDay = '/memories/on-this-day';
+
+  /// Semantic search through the AI service (DAW-88): `?q=` (1-500 chars),
+  /// optional `from` / `to` (`YYYY-MM-DD`), `limit` (1-50). Answers
+  /// `{ items: [memory + score] }`, best match first; 503 when the AI
+  /// service can't answer. Limited to 30 requests a minute.
+  static const String memoriesSearch = '/memories/search';
   // POST stars the memory, DELETE unstars it (owner only).
   static String memoryFavourite(String id) => '/memories/$id/favourite';
   // POST multipart/form-data: 1-10 images in the repeated `photo` field, plus
@@ -66,4 +72,11 @@ abstract final class ApiEndpoints {
 
   // Then & Now comparisons. 501.
   static const String mediaComparisons = '/media-comparisons';
+
+  // Place picks from the AI service (DAW-88). GET answers
+  // `{ items: [{ place, reason, score, distanceKm? }] }`, best first
+  // (query: lat + lng together, radiusKm, limit 1-50); 503 when the AI
+  // service is down. POST /feedback takes `{ providerPlaceId, rating }`.
+  static const String recommendations = '/recommendations';
+  static const String recommendationsFeedback = '/recommendations/feedback';
 }
