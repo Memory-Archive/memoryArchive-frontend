@@ -71,7 +71,7 @@ class ThenNowPair {
     }
     final pairs = [
       for (final entry in byPlace.entries)
-        if (find(entry.value, placeId: entry.key) case final pair?) pair,
+        ?find(entry.value, placeId: entry.key),
     ]..sort((a, b) => b.gap.compareTo(a.gap));
     return pairs;
   }
