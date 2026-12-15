@@ -1,3 +1,4 @@
+import '../../../../core/helpers/date_format.dart';
 import '../../../../core/media/picked_photo.dart';
 import '../../../../core/networking/api_result.dart';
 import '../../../../core/networking/paged.dart';
@@ -40,11 +41,13 @@ class MemoriesRepositoryImpl implements MemoriesRepository {
     };
   }
 
-  /// The backend's `GET /memories/on-this-day` is still planned. Calling it
-  /// now would hit `GET /memories/:memoryId` and fail validation, so this
-  /// returns nothing until the route exists.
+  /// Sends the phone's local date: the backend's default is today in UTC,
+  /// which is still yesterday in Egypt until 2 a.m.
   @override
-  Future<ApiResult<List<Memory>>> getOnThisDay() async => const ApiSuccess([]);
+  Future<ApiResult<List<Memory>>> getOnThisDay() => safeApiCall(() async {
+        final items = await _remote.getOnThisDay(AppDateFormat.apiDate(DateTime.now()));
+        return [for (final dto in items) dto.toEntity()];
+      });
 
   @override
   Future<ApiResult<Memory>> getById(String id) =>

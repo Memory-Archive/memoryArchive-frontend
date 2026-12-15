@@ -43,6 +43,23 @@ class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   @override
+  Future<ApiResult<bool>> deleteAccount({required String password}) async {
+    final result = await safeApiCall(() async {
+      await _remote.deleteAccount(password);
+      return true;
+    });
+    if (result case ApiFailure(:final error) when error.type == ApiErrorType.unauthorized) {
+      // The access token is refreshed automatically, so a 401 that gets here
+      // means the password was wrong.
+      return ApiFailure(error.copyWith(
+        message: 'Your password is incorrect.',
+        fieldErrors: {'password': 'Your password is incorrect'},
+      ));
+    }
+    return result;
+  }
+
+  @override
   Future<ApiResult<bool>> changePassword({required String currentPassword, required String newPassword}) async {
     final result = await safeApiCall(() async {
       await _remote.changePassword(currentPassword, newPassword);

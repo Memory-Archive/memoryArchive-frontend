@@ -7,15 +7,17 @@ import '../../../../core/networking/mock_http_error.dart';
 import '../../../../core/networking/paged.dart';
 import '../../../auth/data/models/user_dto.dart';
 
-/// `/users/me` routes. GET and PATCH are built on the backend; changing the
-/// password answers 501 for now, and the photo upload (DAW-69) isn't built
-/// yet (404/501 shows "coming soon").
+/// `/users/me` routes: profile, password, photo and deleting the account.
 abstract interface class ProfileRemoteDataSource {
   Future<UserDto> getMe();
 
   Future<UserDto> updateMe(Map<String, dynamic> changes);
 
   Future<void> changePassword(String currentPassword, String newPassword);
+
+  /// `DELETE /users/me` with `{ password }`. The backend checks the password
+  /// (401 if wrong), deletes the account and logs out every device.
+  Future<void> deleteAccount(String password);
 
   /// `PUT /users/me/photo`, multipart, file in the field `photo`.
   /// [onProgress] gets 0 to 1 while the file is sent.
@@ -46,6 +48,9 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
         ApiEndpoints.myPassword,
         data: {'currentPassword': currentPassword, 'newPassword': newPassword},
       );
+
+  @override
+  Future<void> deleteAccount(String password) => _dio.delete<dynamic>(ApiEndpoints.me, data: {'password': password});
 
   /// Response: `{ message: "Profile photo updated", data: { user } }`.
   @override
@@ -127,6 +132,15 @@ class MockProfileRemoteDataSource implements ProfileRemoteDataSource {
   @override
   Future<void> changePassword(String currentPassword, String newPassword) async {
     await mockDelay();
-    throw mockHttpError(ApiEndpoints.myPassword, 501, {'message': 'Not implemented'});
+    if (currentPassword == 'wrong') {
+      throw mockHttpError(ApiEndpoints.myPassword, 401, {'message': 'Current password is incorrect'});
+    }
+  }
+
+  /// Any password works except `wrong` (401, like a wrong password).
+  @override
+  Future<void> deleteAccount(String password) async {
+    await mockDelay();
+    if (password == 'wrong') throw mockHttpError(ApiEndpoints.me, 401, {'message': 'Password is incorrect'});
   }
 }

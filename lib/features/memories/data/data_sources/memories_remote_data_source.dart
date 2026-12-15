@@ -6,9 +6,8 @@ import '../../../../core/networking/json_helpers.dart';
 import '../../../../core/networking/paged.dart';
 import '../models/memory_dto.dart';
 
-/// The backend's memory routes. On `main` they answer 501 for now (the list
-/// is built on the `api/memories` branch); the repository turns 501 into a
-/// "coming soon" state.
+/// The backend's memory routes. A 501 (route not built) becomes a "coming
+/// soon" state in the repository.
 abstract interface class MemoriesRemoteDataSource {
   Future<Paged<MemoryDto>> getPage({
     required int page,
@@ -19,6 +18,10 @@ abstract interface class MemoriesRemoteDataSource {
   });
 
   Future<MemoryDto> getById(String id);
+
+  /// `GET /memories/on-this-day?date=` with [date] as `YYYY-MM-DD`: the
+  /// user's memories from this month and day in earlier years, newest first.
+  Future<List<MemoryDto>> getOnThisDay(String date);
 
   Future<MemoryDto> create(Map<String, dynamic> body);
 
@@ -70,6 +73,12 @@ class MemoriesRemoteDataSourceImpl implements MemoriesRemoteDataSource {
   Future<MemoryDto> getById(String id) async {
     final response = await _dio.get<dynamic>(ApiEndpoints.memory(id));
     return parseMemory(unwrapData(response.data));
+  }
+
+  @override
+  Future<List<MemoryDto>> getOnThisDay(String date) async {
+    final response = await _dio.get<dynamic>(ApiEndpoints.memoriesOnThisDay, queryParameters: {'date': date});
+    return parseMemoryPage(unwrapData(response.data)).items;
   }
 
   @override
