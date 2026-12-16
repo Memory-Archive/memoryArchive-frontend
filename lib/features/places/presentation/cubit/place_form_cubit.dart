@@ -1,5 +1,4 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:geolocator/geolocator.dart';
 
 import '../../../../core/networking/api_error.dart';
 import '../../../../core/networking/api_result.dart';
@@ -15,7 +14,6 @@ class PlaceFormState {
     this.latitude,
     this.longitude,
     this.placeStatus = PlaceStatus.visited,
-    this.locating = false,
     this.error,
     this.message,
     this.savedId,
@@ -32,7 +30,6 @@ class PlaceFormState {
   final double? latitude;
   final double? longitude;
   final PlaceStatus placeStatus;
-  final bool locating;
   final ApiError? error;
   final String? message;
   final String? savedId;
@@ -45,7 +42,6 @@ class PlaceFormState {
     double? latitude,
     double? longitude,
     PlaceStatus? placeStatus,
-    bool? locating,
     ApiError? error,
     String? message,
     String? savedId,
@@ -58,7 +54,6 @@ class PlaceFormState {
         latitude: latitude ?? this.latitude,
         longitude: longitude ?? this.longitude,
         placeStatus: placeStatus ?? this.placeStatus,
-        locating: locating ?? this.locating,
         error: error,
         message: message,
         savedId: savedId ?? this.savedId,
@@ -103,37 +98,24 @@ class PlaceFormCubit extends Cubit<PlaceFormState> {
   void setLocation(double latitude, double longitude) =>
       emit(state.copyWith(latitude: latitude, longitude: longitude));
 
-  /// "Use current": the phone's GPS position.
-  Future<void> useCurrentLocation() async {
-    emit(state.copyWith(locating: true));
-    try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        emit(state.copyWith(locating: false, message: 'Turn on location to use your current position.'));
-        return;
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
-        emit(state.copyWith(locating: false, message: 'Allow location access to use your current position.'));
-        return;
-      }
-      final position = await Geolocator.getCurrentPosition();
-      if (isClosed) return;
-      emit(state.copyWith(locating: false, latitude: position.latitude, longitude: position.longitude));
-    } catch (_) {
-      if (!isClosed) emit(state.copyWith(locating: false, message: "Couldn't get your location."));
-    }
-  }
-
-  Future<void> save({required String name, String? address, String? notes}) async {
+  /// [providerPlaceId] is the OpenStreetMap id of the place under the pin,
+  /// and [placeId] its id when it's already in our database; both only when
+  /// it was found on the map and not renamed.
+  Future<void> save({required String name, String? address, String? notes, String? providerPlaceId, String? placeId}) async {
     if (state.status == PlaceFormStatus.saving) return;
     if (!isEditing && !state.hasLocation) {
-      emit(state.copyWith(message: 'Add the location first: use your current position or type the coordinates.'));
+      emit(state.copyWith(message: 'Move the map to the spot first.'));
       return;
     }
+    final provider = providerPlaceId == null ? null : 'osm';
     emit(state.copyWith(status: PlaceFormStatus.saving));
+
+    if (forMemory && !isEditing && placeId != null) {
+      // Already in our database: New memory just needs its id.
+      final place = Place(id: placeId, name: name.trim(), address: address, latitude: state.latitude!, longitude: state.longitude!);
+      emit(state.copyWith(status: PlaceFormStatus.saved, savedId: placeId, createdPlace: place));
+      return;
+    }
 
     if (forMemory && !isEditing) {
       final created = await _places.createPlace(PlaceInput(
@@ -141,6 +123,8 @@ class PlaceFormCubit extends Cubit<PlaceFormState> {
         address: address,
         latitude: state.latitude!,
         longitude: state.longitude!,
+        provider: provider,
+        providerPlaceId: providerPlaceId,
       ));
       if (isClosed) return;
       switch (created) {
@@ -161,6 +145,9 @@ class PlaceFormCubit extends Cubit<PlaceFormState> {
             longitude: state.longitude!,
             status: state.placeStatus,
             notes: notes,
+            provider: provider,
+            providerPlaceId: providerPlaceId,
+            placeId: placeId,
           ));
     if (isClosed) return;
     switch (result) {
