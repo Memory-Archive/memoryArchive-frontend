@@ -25,6 +25,7 @@ import '../../features/memories/data/data_sources/mock_memories_remote_data_sour
 import '../../features/memories/data/local/memory_drafts_store.dart';
 import '../../features/memories/data/repositories/memories_repository_impl.dart';
 import '../../features/memories/domain/repositories/memories_repository.dart';
+import '../map/place_lookup.dart';
 import '../../features/places/data/data_sources/mock_places_remote_data_source.dart';
 import '../../features/places/data/data_sources/places_remote_data_source.dart';
 import '../../features/places/data/repositories/places_repository_impl.dart';
@@ -114,7 +115,11 @@ void _registerPlaces() {
     ..registerLazySingleton<PlacesRemoteDataSource>(
       () => Env.useMock ? MockPlacesRemoteDataSource() : PlacesRemoteDataSourceImpl(getIt<Dio>()),
     )
-    ..registerLazySingleton<PlacesRepository>(() => PlacesRepositoryImpl(getIt<PlacesRemoteDataSource>()));
+    ..registerLazySingleton<PlacesRepository>(() => PlacesRepositoryImpl(getIt<PlacesRemoteDataSource>()))
+    // Finds places by name and names the spot under the Add place pin.
+    ..registerLazySingleton<PlaceLookup>(
+      () => Env.useMock ? MockPlaceLookup() : BackendPlaceLookup(getIt<Dio>(), fallback: PhotonPlaceLookup()),
+    );
 }
 
 void _registerMap() {

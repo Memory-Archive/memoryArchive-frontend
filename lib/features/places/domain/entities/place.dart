@@ -125,6 +125,9 @@ class NewPlaceInput {
     required this.status,
     this.address,
     this.notes,
+    this.provider,
+    this.providerPlaceId,
+    this.placeId,
   });
 
   static const int nameMax = 200;
@@ -137,4 +140,13 @@ class NewPlaceInput {
   final double longitude;
   final PlaceStatus status;
   final String? notes;
+
+  /// Set when the place was found on the map (`osm` + the OpenStreetMap id),
+  /// so the backend reuses the place if someone already added it.
+  final String? provider;
+  final String? providerPlaceId;
+
+  /// A place already in our database (`places.id`): saved to the list
+  /// as it is, without `POST /places`.
+  final String? placeId;
 }

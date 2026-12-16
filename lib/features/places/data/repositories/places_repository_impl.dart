@@ -43,16 +43,21 @@ class PlacesRepositoryImpl implements PlacesRepository {
 
   @override
   Future<ApiResult<SavedPlace>> addPlace(NewPlaceInput input) => safeApiCall(() async {
-        // Places added by hand have no provider id, so the backend always
-        // creates a new row for them.
-        final place = await _remote.createPlace(PlaceInput(
+        // A place already in our database is saved as it is. One found on
+        // the map carries its OpenStreetMap id, so the backend returns the
+        // existing place if someone already added it. Without either the
+        // backend always creates a new row.
+        final existingId = input.placeId;
+        final placeId = existingId ?? (await _remote.createPlace(PlaceInput(
           name: input.name,
           address: input.address,
           latitude: input.latitude,
           longitude: input.longitude,
-        ).toJson());
+          provider: input.provider,
+          providerPlaceId: input.providerPlaceId,
+        ).toJson())).id;
         return _remote.createSavedPlace({
-          'placeId': place.id,
+          'placeId': placeId,
           'status': input.status.apiValue,
           'notes': _orNull(input.notes),
         });

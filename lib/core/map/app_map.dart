@@ -23,6 +23,7 @@ class AppMap extends StatelessWidget {
     this.onTap,
     this.onPositionChanged,
     this.children = const [],
+    this.interactive = true,
   });
 
   final LatLng initialCenter;
@@ -40,6 +41,9 @@ class AppMap extends StatelessWidget {
 
   /// Layers drawn over the tiles and under the OSM credit.
   final List<Widget> children;
+
+  /// False for a still map (a preview): no pan or zoom.
+  final bool interactive;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +79,7 @@ class AppMap extends StatelessWidget {
         initialZoom: zoom,
         initialCameraFit: initialCameraFit,
         backgroundColor: tokens.day ? Sky.dayBg : Sky.bg,
-        interactionOptions: const InteractionOptions(flags: AppMapConfig.interactionFlags),
+        interactionOptions: InteractionOptions(flags: interactive ? AppMapConfig.interactionFlags : InteractiveFlag.none),
         onTap: onTap,
         onPositionChanged: onPositionChanged,
       );

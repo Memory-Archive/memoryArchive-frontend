@@ -60,6 +60,12 @@ abstract final class ApiEndpoints {
   static const String places = '/places'; // GET search, POST find-or-create: working
   static String place(String id) => '/places/$id'; // GET: working
 
+  /// Add place: search by name (`saved` + `external`) and what's at the pin.
+  /// On the backend's `feature/place-search` branch until it's merged; the
+  /// app falls back to Photon directly while they're missing.
+  static const String placesLookup = '/places/lookup';
+  static const String placesReverse = '/places/reverse';
+
   // The user's own list of places (status planned | visited, notes,
   // isFavourite, coverUrl). Working on backend main; only the owner's own
   // saved places are ever returned (anyone else's id is a 404).
