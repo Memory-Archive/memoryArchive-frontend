@@ -149,9 +149,9 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpTile(tester, coverUrl: _asset);
       expect(find.byType(Image), findsOneWidget);
-      expect(find.text('CHANGE'), findsOneWidget);
+      expect(find.text('EDIT'), findsOneWidget);
       expect(find.text('COVER'), findsNothing);
-      expect(find.bySemanticsLabel('Change cover photo'), findsOneWidget);
+      expect(find.bySemanticsLabel('Change or remove the cover photo'), findsOneWidget);
       semantics.dispose();
     });
 
@@ -178,7 +178,7 @@ void main() {
       expect(find.text('40%'), findsOneWidget);
       expect(find.text('Uploading cover… 40%'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      expect(find.text('CHANGE'), findsNothing);
+      expect(find.text('EDIT'), findsNothing);
 
       await tester.tap(find.byType(PlaceCoverTile));
       await tester.pump(const Duration(milliseconds: 400));
@@ -212,7 +212,7 @@ void main() {
       expect(find.text('New cover'), findsNothing);
       expect(cubit.state.status, CoverUploadStatus.idle);
       expect(repo.uploads, isEmpty);
-      expect(find.text('CHANGE'), findsOneWidget, reason: 'the old cover is still there');
+      expect(find.text('EDIT'), findsOneWidget, reason: 'the old cover is still there');
 
       // Straight after Cancel the tile works again.
       await tester.tap(find.byType(PlaceCoverTile));
@@ -285,7 +285,7 @@ void main() {
       expect(find.byType(SkyErrorNote), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
       expect(find.text('Dismiss'), findsOneWidget);
-      expect(find.text('CHANGE'), findsOneWidget, reason: 'the old cover stays');
+      expect(find.text('EDIT'), findsOneWidget, reason: 'the old cover stays');
 
       repo.result = ApiSuccess(_saved(_asset));
       await tester.tap(find.text('Try again'));
@@ -364,10 +364,57 @@ void main() {
       final details = tileContext.read<PlaceDetailsCubit>().state as PlaceDetailsLoaded;
       expect(details.savedPlace.coverUrl, startsWith('assets/images/'));
       expect(find.text('COVER'), findsNothing);
-      expect(find.text('CHANGE'), findsOneWidget);
+      expect(find.text('EDIT'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // Leave nothing running: the screen's own timers stop with it.
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester, 500);
+    });
+
+    testWidgets('the cover can be removed after a confirmation', (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      // The test font is much wider than the app's, so mock-saved-1's long
+      // header text overflows here (only here). Other errors still fail.
+      final previous = FlutterError.onError;
+      FlutterError.onError = (details) {
+        if (details.exceptionAsString().contains('overflowed')) return;
+        previous?.call(details);
+      };
+      addTearDown(() => FlutterError.onError = previous);
+      await tester.pumpWidget(const MaterialApp(home: PlaceDetailsScreen(placeId: 'mock-saved-1')));
+      await settle(tester);
+      expect(find.text('EDIT'), findsOneWidget, reason: 'mock-saved-1 has a cover');
+
+      await tester.tap(find.byTooltip('Change or remove the cover photo'));
+      await settle(tester, 600);
+      await tester.tap(find.text('Remove cover photo'));
+      await settle(tester, 600);
+      expect(find.text('Remove the cover?'), findsOneWidget);
+
+      // "Keep it" changes nothing.
+      await tester.tap(find.text('Keep it'));
+      await settle(tester, 600);
+      expect(find.text('EDIT'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Change or remove the cover photo'));
+      await settle(tester, 600);
+      await tester.tap(find.text('Remove cover photo'));
+      await settle(tester, 600);
+      await tester.tap(find.text('Remove'));
+      await settle(tester);
+
+      final tileContext = tester.element(find.byType(PlaceCoverTile));
+      expect(tileContext.read<PlaceCoverCubit>().state.status, CoverUploadStatus.removed);
+      final details = tileContext.read<PlaceDetailsCubit>().state as PlaceDetailsLoaded;
+      expect(details.savedPlace.coverUrl, isNull);
+      expect(find.text('COVER'), findsOneWidget);
+      expect(find.text('EDIT'), findsNothing);
+      expect(tester.takeException(), isNull);
+
       await tester.pumpWidget(const SizedBox());
       await settle(tester, 500);
     });

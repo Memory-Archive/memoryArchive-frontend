@@ -43,7 +43,8 @@ class PlaceDetailsScreen extends StatelessWidget {
       child: BlocListener<PlaceCoverCubit, PlaceCoverState>(
         // A new cover shows on this screen straight away; the Places list
         // and Favourites reload when the user goes back to them.
-        listenWhen: (a, b) => a.status != b.status && b.status == CoverUploadStatus.success,
+        listenWhen: (a, b) =>
+            a.status != b.status && (b.status == CoverUploadStatus.success || b.status == CoverUploadStatus.removed),
         listener: (context, cover) {
           final updated = cover.savedPlace;
           if (updated != null) context.read<PlaceDetailsCubit>().coverUpdated(updated);

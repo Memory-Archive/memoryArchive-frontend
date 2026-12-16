@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,18 +12,26 @@ import '../cubit/place_cover_cubit.dart';
 /// Whether "Take a photo" can open a camera. Phones can; so can a phone's
 /// browser (the file input's `capture`). A computer's browser has no camera
 /// option and would only show the same file chooser, so it isn't offered.
-bool get coverCameraAvailable =>
-    !kIsWeb || defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+bool get coverCameraAvailable => !kIsWeb || defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
 
-/// Gallery or camera, then the preview, then the upload (DAW-144).
-/// Cancelling the picker or the preview changes nothing. Without a camera
-/// ([cameraAvailable] false) it goes straight to the photos.
-Future<void> changePlaceCover(BuildContext context, {bool? cameraAvailable}) async {
+/// What the cover menu offers.
+enum _CoverAction { photos, camera, remove }
+
+/// Gallery or camera, then the preview, then the upload (DAW-144); or, when
+/// there's a cover ([hasCover]), "Remove cover photo" after a confirmation.
+/// Cancelling anything changes nothing. Without a camera ([cameraAvailable]
+/// false) and no cover it goes straight to the photos.
+Future<void> changePlaceCover(BuildContext context, {bool? cameraAvailable, bool hasCover = false}) async {
   final cubit = context.read<PlaceCoverCubit>();
   if (cubit.isBusy) return;
-  final fromCamera = (cameraAvailable ?? coverCameraAvailable) ? await _chooseSource(context) : false;
-  if (fromCamera == null || !context.mounted) return;
-  await cubit.pick(fromCamera: fromCamera);
+  final camera = cameraAvailable ?? coverCameraAvailable;
+  final action = camera || hasCover ? await _chooseAction(context, camera: camera, hasCover: hasCover) : _CoverAction.photos;
+  if (action == null || !context.mounted) return;
+  if (action == _CoverAction.remove) {
+    if (await _confirmRemove(context) == true) await cubit.remove();
+    return;
+  }
+  await cubit.pick(fromCamera: action == _CoverAction.camera);
   if (!context.mounted || !cubit.state.isPreview) return;
   final confirmed = await _confirmPreview(context, cubit.state.photo!.bytes);
   if (confirmed == true) {
@@ -35,10 +45,10 @@ Color _sheetColor(SkyTokens tokens) => tokens.day ? Colors.white : const Color(0
 
 const _sheetShape = RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22)));
 
-/// True for the camera, false for the gallery, null if dismissed.
-Future<bool?> _chooseSource(BuildContext context) {
+/// The cover menu; null if dismissed.
+Future<_CoverAction?> _chooseAction(BuildContext context, {required bool camera, required bool hasCover}) {
   final tokens = SkyTokens.of(context);
-  return showModalBottomSheet<bool>(
+  return showModalBottomSheet<_CoverAction>(
     context: context,
     backgroundColor: _sheetColor(tokens),
     shape: _sheetShape,
@@ -49,10 +59,83 @@ Future<bool?> _chooseSource(BuildContext context) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            GlassRow(title: '◫  Choose from your photos', onTap: () => Navigator.of(sheet).pop(false)),
+            GlassRow(
+              title: '◫  Choose from your photos',
+              onTap: () => Navigator.of(sheet).pop(_CoverAction.photos),
+            ),
+            if (camera) ...[
+              const SizedBox(height: 8),
+              GlassRow(title: '◉  Take a photo', onTap: () => Navigator.of(sheet).pop(_CoverAction.camera)),
+            ],
+            if (hasCover) ...[
+              const SizedBox(height: 8),
+              Semantics(
+                button: true,
+                label: 'Remove cover photo',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  onTap: () => Navigator.of(sheet).pop(_CoverAction.remove),
+                  child: Container(
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Sky.error.withValues(alpha: .45)),
+                    ),
+                    child: Text(
+                      'Remove cover photo',
+                      style: Sky.body2(size: 15, weight: FontWeight.w600, color: Sky.error),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
-            GlassRow(title: '◉  Take a photo', onTap: () => Navigator.of(sheet).pop(true)),
-            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// "Remove this cover?" True to remove.
+Future<bool?> _confirmRemove(BuildContext context) {
+  final tokens = SkyTokens.of(context);
+  return showModalBottomSheet<bool>(
+    context: context,
+    backgroundColor: _sheetColor(tokens),
+    shape: _sheetShape,
+    builder: (sheet) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Remove the cover?', style: Sky.heading(size: 26, color: tokens.fg)),
+            const SizedBox(height: 6),
+            Text(
+              'The photo is deleted from this place. Your memories and their photos stay.',
+              style: Sky.body2(size: 14, color: tokens.muted),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: GhostButton(label: 'Keep it', expand: true, onPressed: () => Navigator.of(sheet).pop(false)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: GhostButton(
+                    label: 'Remove',
+                    expand: true,
+                    color: Sky.error,
+                    borderColor: Sky.error.withValues(alpha: .6),
+                    onPressed: () => Navigator.of(sheet).pop(true),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -68,11 +151,8 @@ Future<bool?> _confirmPreview(BuildContext context, Uint8List bytes) {
     isScrollControlled: true,
     backgroundColor: _sheetColor(tokens),
     shape: _sheetShape,
-    builder: (sheet) => CoverPreviewSheet(
-      bytes: bytes,
-      onCancel: () => Navigator.of(sheet).pop(false),
-      onUpload: () => Navigator.of(sheet).pop(true),
-    ),
+    builder: (sheet) =>
+        CoverPreviewSheet(bytes: bytes, onCancel: () => Navigator.of(sheet).pop(false), onUpload: () => Navigator.of(sheet).pop(true)),
   );
 }
 
@@ -98,24 +178,33 @@ class CoverPreviewSheet extends StatelessWidget {
             const SizedBox(height: 6),
             Text('It shows on this place and in your places list.', style: Sky.body2(size: 14, color: tokens.muted)),
             const SizedBox(height: 14),
-            // Photos have square corners, as in the designs.
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxPhotoHeight),
-              child: AspectRatio(
-                aspectRatio: 4 / 3,
+            // Round, as the cover shows on the place.
+            Center(
+              child: SizedBox.square(
+                dimension: math.min(220, maxPhotoHeight),
                 child: Semantics(
                   image: true,
                   label: 'Preview of the new cover photo',
-                  child: Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: tokens.accent.withValues(alpha: .7), width: 2),
+                    ),
+                    child: ClipOval(child: Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true)),
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: 18),
             Row(
               children: [
-                Expanded(child: GhostButton(label: 'Cancel', expand: true, onPressed: onCancel)),
+                Expanded(
+                  child: GhostButton(label: 'Cancel', expand: true, onPressed: onCancel),
+                ),
                 const SizedBox(width: 10),
-                Expanded(child: SkyButton(label: 'Upload cover', height: 48, onPressed: onUpload)),
+                Expanded(
+                  child: SkyButton(label: 'Upload cover', height: 48, onPressed: onUpload),
+                ),
               ],
             ),
           ],
@@ -125,7 +214,8 @@ class CoverPreviewSheet extends StatelessWidget {
   }
 }
 
-/// The cover photo on Place details. Tap it to add or change the cover.
+/// The round cover photo on Place details. Tap it to add, change or remove
+/// the cover.
 ///
 /// Shows, in order: the photo being uploaded (dimmed, with progress), the
 /// saved [coverUrl], or an empty "+ Cover" box. A cover that can't load
@@ -142,28 +232,31 @@ class PlaceCoverTile extends StatelessWidget {
     return BlocBuilder<PlaceCoverCubit, PlaceCoverState>(
       builder: (context, cover) {
         final url = resolveMediaUrl(coverUrl);
-        final uploading = cover.isUploading;
+        final uploading = cover.isUploading || cover.isRemoving;
         final hasCover = url != null;
 
         Widget empty() => Container(
-              key: const ValueKey('cover-empty'),
-              color: tokens.card,
-              alignment: Alignment.center,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('+', style: Sky.body2(size: 22, color: tokens.accent, height: 1)),
-                  const SizedBox(height: 4),
-                  Text('COVER', style: Sky.label(color: tokens.muted, size: 10).copyWith(letterSpacing: 10 * .16)),
-                ],
+          key: const ValueKey('cover-empty'),
+          color: tokens.card,
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('+', style: Sky.body2(size: 22, color: tokens.accent, height: 1)),
+              const SizedBox(height: 4),
+              Text(
+                'COVER',
+                style: Sky.label(color: tokens.muted, size: 10).copyWith(letterSpacing: 10 * .16),
               ),
-            );
+            ],
+          ),
+        );
 
         // The photo just uploaded, while its URL loads.
         final local = cover.status == CoverUploadStatus.success ? cover.photo?.bytes : null;
 
         Widget picture;
-        if (uploading && cover.photo != null) {
+        if (cover.isUploading && cover.photo != null) {
           picture = Opacity(
             opacity: .55,
             child: Image.memory(cover.photo!.bytes, key: const ValueKey('cover-uploading'), fit: BoxFit.cover, gaplessPlayback: true),
@@ -184,59 +277,76 @@ class PlaceCoverTile extends StatelessWidget {
           picture = empty();
         }
 
-        final label = hasCover ? 'Change cover photo' : 'Add a cover photo';
+        final label = hasCover ? 'Change or remove the cover photo' : 'Add a cover photo';
         return Semantics(
           button: true,
           enabled: !uploading,
-          label: uploading ? 'Uploading cover photo, ${(cover.progress * 100).round()} percent' : label,
+          label: cover.isRemoving
+              ? 'Removing cover photo'
+              : uploading
+              ? 'Uploading cover photo, ${(cover.progress * 100).round()} percent'
+              : label,
           excludeSemantics: true,
           child: Tooltip(
             message: label,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: uploading ? null : () => changePlaceCover(context),
+              onTap: uploading ? null : () => changePlaceCover(context, hasCover: hasCover),
               child: Container(
                 width: size,
                 height: size,
-                // Square corners: photos have no rounding in the designs.
                 decoration: BoxDecoration(
+                  shape: BoxShape.circle,
                   border: Border.all(color: hasCover || uploading ? tokens.accent.withValues(alpha: .7) : tokens.cardBorder, width: 1.5),
+                  boxShadow: hasCover ? [BoxShadow(color: tokens.accent.withValues(alpha: .25), blurRadius: 14)] : null,
                 ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    picture,
-                    if (uploading) ...[
-                      Center(
-                        child: Text('${(cover.progress * 100).round()}%',
-                            style: Sky.body2(size: 15, weight: FontWeight.w700, color: Colors.white)),
-                      ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: LinearProgressIndicator(
-                          key: const ValueKey('cover-progress'),
-                          value: cover.progress == 0 ? null : cover.progress,
-                          minHeight: 3,
-                          color: tokens.accent,
-                          backgroundColor: tokens.accent.withValues(alpha: .2),
-                        ),
-                      ),
-                    ] else if (hasCover)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
+                child: ClipOval(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      picture,
+                      if (cover.isRemoving)
+                        Container(
                           color: const Color(0x99060914),
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Text('CHANGE',
-                              textAlign: TextAlign.center,
-                              style: Sky.label(color: Colors.white, size: 9).copyWith(letterSpacing: 9 * .16)),
+                          alignment: Alignment.center,
+                          child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: tokens.accent)),
+                        )
+                      else if (uploading) ...[
+                        Center(
+                          child: Text(
+                            '${(cover.progress * 100).round()}%',
+                            style: Sky.body2(size: 15, weight: FontWeight.w700, color: Colors.white),
+                          ),
                         ),
-                      ),
-                  ],
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: LinearProgressIndicator(
+                            key: const ValueKey('cover-progress'),
+                            value: cover.progress == 0 ? null : cover.progress,
+                            minHeight: 3,
+                            color: tokens.accent,
+                            backgroundColor: tokens.accent.withValues(alpha: .2),
+                          ),
+                        ),
+                      ] else if (hasCover)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            color: const Color(0x99060914),
+                            padding: const EdgeInsets.only(top: 3, bottom: 7),
+                            child: Text(
+                              'EDIT',
+                              textAlign: TextAlign.center,
+                              style: Sky.label(color: Colors.white, size: 9).copyWith(letterSpacing: 9 * .16),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -259,23 +369,21 @@ class PlaceCoverStatus extends StatelessWidget {
       listenWhen: (a, b) => a.status != b.status,
       listener: (context, state) {
         if (state.status == CoverUploadStatus.success) showSkyToast(context, 'Cover photo updated.');
+        if (state.status == CoverUploadStatus.removed) showSkyToast(context, 'Cover photo removed.');
       },
       builder: (context, state) {
         final cubit = context.read<PlaceCoverCubit>();
         final error = state.error;
         final Widget child;
-        if (state.isUploading) {
-          child = Text(
-            'Uploading cover… ${(state.progress * 100).round()}%',
-            style: Sky.body2(size: 13, color: tokens.muted),
-          );
+        if (state.isRemoving) {
+          child = Text('Removing cover…', style: Sky.body2(size: 13, color: tokens.muted));
+        } else if (state.isUploading) {
+          child = Text('Uploading cover… ${(state.progress * 100).round()}%', style: Sky.body2(size: 13, color: tokens.muted));
         } else if (state.isFailure && error != null) {
           child = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              error.isNotImplemented
-                  ? SkyComingSoon(message: error.message)
-                  : SkyErrorNote(error.message),
+              error.isNotImplemented ? SkyComingSoon(message: error.message) : SkyErrorNote(error.message),
               const SizedBox(height: 6),
               Row(
                 children: [
@@ -301,7 +409,7 @@ class PlaceCoverStatus extends StatelessWidget {
             duration: const Duration(milliseconds: 200),
             alignment: Alignment.topCenter,
             child: Padding(
-              padding: EdgeInsets.only(top: state.isUploading || (state.isFailure && error != null) ? 10 : 0),
+              padding: EdgeInsets.only(top: state.isUploading || state.isRemoving || (state.isFailure && error != null) ? 10 : 0),
               child: child,
             ),
           ),

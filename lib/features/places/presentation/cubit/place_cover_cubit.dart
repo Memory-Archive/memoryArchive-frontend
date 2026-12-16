@@ -12,7 +12,8 @@ import '../../domain/repositories/places_repository.dart';
 
 /// idle → preview (photo picked, waiting for "Upload") → uploading →
 /// success, or failure (the old cover stays).
-enum CoverUploadStatus { idle, preview, uploading, success, failure }
+/// Removing: idle → removing → removed, or failure (the cover stays).
+enum CoverUploadStatus { idle, preview, uploading, success, failure, removing, removed }
 
 class PlaceCoverState {
   const PlaceCoverState({
@@ -33,7 +34,8 @@ class PlaceCoverState {
   /// 0 to 1 while uploading.
   final double progress;
 
-  /// After a success: the saved place with its new `coverUrl`.
+  /// After a success or a removal: the saved place with its new `coverUrl`
+  /// (null once removed).
   final SavedPlace? savedPlace;
   final ApiError? error;
 
@@ -43,6 +45,7 @@ class PlaceCoverState {
 
   bool get isPreview => status == CoverUploadStatus.preview;
   bool get isUploading => status == CoverUploadStatus.uploading;
+  bool get isRemoving => status == CoverUploadStatus.removing;
   bool get isFailure => status == CoverUploadStatus.failure;
 }
 
@@ -69,7 +72,7 @@ class PlaceCoverCubit extends Cubit<PlaceCoverState> {
 
   /// True while the picker is open or a photo is being previewed or
   /// uploaded: a second pick is ignored until it's done.
-  bool get isBusy => _picking || state.isPreview || state.isUploading;
+  bool get isBusy => _picking || state.isPreview || state.isUploading || state.isRemoving;
 
   /// The failure is one "Try again" can fix: a connection or server
   /// problem, not a photo the server refused or a place that's gone.
@@ -142,6 +145,23 @@ class PlaceCoverCubit extends Cubit<PlaceCoverState> {
   Future<void> retry() async {
     final photo = _lastPhoto;
     if (canRetry && photo != null) await _upload(photo);
+  }
+
+  /// "Remove cover photo": `DELETE /saved-places/:id/cover`. If it fails
+  /// the cover stays.
+  Future<void> remove() async {
+    if (isBusy) return;
+    _retryTimer?.cancel();
+    _lastPhoto = null;
+    emit(const PlaceCoverState(status: CoverUploadStatus.removing));
+    final result = await _places.removeCover(savedPlaceId);
+    if (isClosed) return;
+    switch (result) {
+      case ApiSuccess(:final data):
+        emit(PlaceCoverState(status: CoverUploadStatus.removed, savedPlace: data));
+      case ApiFailure(:final error):
+        _fail(error, lastPhoto: null);
+    }
   }
 
   void clearError() {

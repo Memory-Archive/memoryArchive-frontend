@@ -219,6 +219,17 @@ void main() {
   });
 
   group('uploadCover over HTTP', () {
+    test('removing sends DELETE to the same path', () async {
+      final adapter = _Adapter((_) => _json(200, {'message': 'Cover photo removed', 'data': {'savedPlace': _savedPlaceJson()}}));
+      final repo = PlacesRepositoryImpl(PlacesRemoteDataSourceImpl(_dio(adapter)));
+
+      final result = await repo.removeCover('sp-1');
+
+      expect(result, isA<ApiSuccess<SavedPlace>>());
+      expect(adapter.requests.single.method, 'DELETE');
+      expect(adapter.requests.single.path, '/saved-places/sp-1/cover');
+    });
+
     test('PUTs one image in the "cover" field and reads the new coverUrl', () async {
       final adapter = _Adapter((_) => _ok());
       final progress = <double>[];
