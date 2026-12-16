@@ -1,21 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
+import 'app_fonts.dart';
 import 'app_palette.dart';
 import 'app_spacing.dart';
 import 'app_text_styles.dart';
 
 abstract final class AppTheme {
-  /// Space Grotesk, the body font of the constellation design. Falls back to
-  /// the platform font when Google Fonts can't load it (tests, offline).
-  static TextTheme _textTheme(TextTheme base) {
-    try {
-      return GoogleFonts.spaceGroteskTextTheme(base);
-    } catch (_) {
-      return base;
-    }
-  }
+  /// Space Grotesk, the body font of the constellation design, bundled in
+  /// `assets/fonts/`.
+  static TextTheme _textTheme(TextTheme base) => base.apply(
+        fontFamily: AppFonts.spaceGrotesk,
+        fontFamilyFallback: AppFonts.fallback,
+      );
 
   static ThemeData get light => _build(Brightness.light, AppPalette.light);
 

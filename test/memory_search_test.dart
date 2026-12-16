@@ -13,7 +13,6 @@ import 'package:dawenha/features/timeline/presentation/cubit/memory_search_cubit
 import 'package:dawenha/features/timeline/presentation/widgets/memory_search_results.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Records every search and answers with [next] (or waits for [gate]).
 class _FakeMemories implements MemoriesRepository {
@@ -42,7 +41,6 @@ Memory _memory(String id, {String title = 'Dahab with the cousins', String? note
     );
 
 void main() {
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   group('GET /memories/search parsing', () {
     test('reads items with their score, best first, without meta', () {
