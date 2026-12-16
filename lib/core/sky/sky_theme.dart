@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../themes/app_fonts.dart';
 
 /// Colours and type of the constellation design (`ui-designs` repo).
 ///
@@ -38,7 +38,7 @@ abstract final class Sky {
   static const double designHeight = 844;
 
   static TextStyle heading({double size = 40, Color? color, double height = .95}) => _font(
-        'Bricolage Grotesque',
+        AppFonts.bricolageGrotesque,
         TextStyle(
           fontSize: size,
           fontWeight: FontWeight.w800,
@@ -56,7 +56,7 @@ abstract final class Sky {
     double letterSpacing = 0,
   }) =>
       _font(
-        'Space Grotesk',
+        AppFonts.spaceGrotesk,
         TextStyle(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: letterSpacing),
       );
 
@@ -64,15 +64,8 @@ abstract final class Sky {
   static TextStyle label({Color? color, double size = 12}) =>
       body2(size: size, weight: FontWeight.w500, color: color, letterSpacing: .12 * size);
 
-  /// Google Fonts loads the font on first use. If it can't (offline, or in
-  /// widget tests) it falls back to the platform font instead of throwing.
-  static TextStyle _font(String family, TextStyle style) {
-    try {
-      return GoogleFonts.getFont(family, textStyle: style);
-    } catch (_) {
-      return style;
-    }
-  }
+  /// The fonts are bundled in `assets/fonts/` (see `pubspec.yaml`).
+  static TextStyle _font(String family, TextStyle style) => style.copyWith(fontFamily: family, fontFamilyFallback: AppFonts.fallback);
 }
 
 /// The colours that differ between Night sky and Day sky.

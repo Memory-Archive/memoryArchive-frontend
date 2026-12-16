@@ -23,7 +23,6 @@ import 'package:dawenha/features/places/presentation/widgets/place_cover.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// A real 1×1 PNG, so Image.memory can decode it.
 final Uint8List _png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
@@ -76,7 +75,6 @@ ApiError _error(int status, {Duration? retryAfter}) =>
 
 void main() {
   // Tests have no internet: use the platform font instead of downloading.
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   late _FakePlacesRepository repo;
   late _FakePicker picker;

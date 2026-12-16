@@ -100,12 +100,26 @@ Then do the [platform settings](#platform-settings-one-time) below.
 | `dio` | HTTP, with the auth interceptor |
 | `flutter_secure_storage` | Tokens, cached user, app lock PIN hash |
 | `shared_preferences` | Drafts and device settings |
-| `google_fonts` | Bricolage Grotesque and Space Grotesk, the design's fonts |
 | `image_picker` | Choosing photos and taking a photo |
 | `exif` | Reading the date and GPS position saved inside a photo |
 | `geolocator` | "Use my current location" on Add place |
 | `crypto` | Hashing the app lock PIN before it's stored |
 | `local_auth` | Fingerprint / face unlock on top of the app lock PIN |
+
+### Fonts
+
+The design's fonts ship with the app in `assets/fonts/`, so text looks right
+without internet: Bricolage Grotesque, Space Grotesk, Fraunces, DM Sans and
+Caveat, weights 400 to 800 (Caveat and Space Grotesk stop at 700). They are
+declared under `flutter: fonts:` in `pubspec.yaml`; the family names are in
+`lib/core/themes/app_fonts.dart`. Each folder keeps its `OFL.txt` license. To
+use another weight, add its file from Google Fonts and list it in
+`pubspec.yaml`.
+
+Roboto and Noto Sans Arabic are bundled too, for the web build: without them
+Flutter web downloads Roboto, and a font for any Arabic letters, from
+fonts.gstatic.com. `web/flutter_bootstrap.js` loads CanvasKit from the app's
+own `canvaskit/` folder instead of www.gstatic.com.
 
 ### Sample photos
 

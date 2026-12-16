@@ -18,7 +18,6 @@ dependencies:
   geolocator: ^13.0.2
   get_it: ^8.0.3
   go_router: ^15.1.2
-  google_fonts: ^6.2.1
   image_picker: ^1.1.2
   latlong2: ^0.10.1
   local_auth: ^3.0.3
@@ -33,3 +32,85 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+
+  # Bundled so the app needs no internet for its type. Static instances from
+  # Google Fonts (the same files google_fonts used to download); each folder
+  # keeps its OFL license. Roboto and Noto Sans Arabic stop the web engine
+  # from downloading them (see lib/core/themes/app_fonts.dart).
+  fonts:
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/fraunces/Fraunces-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/fraunces/Fraunces-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/fraunces/Fraunces-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/fraunces/Fraunces-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/fraunces/Fraunces-ExtraBold.ttf
+          weight: 800
+    - family: Bricolage Grotesque
+      fonts:
+        - asset: assets/fonts/bricolagegrotesque/BricolageGrotesque-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/bricolagegrotesque/BricolageGrotesque-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/bricolagegrotesque/BricolageGrotesque-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/bricolagegrotesque/BricolageGrotesque-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/bricolagegrotesque/BricolageGrotesque-ExtraBold.ttf
+          weight: 800
+    - family: DM Sans
+      fonts:
+        - asset: assets/fonts/dmsans/DMSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/dmsans/DMSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/dmsans/DMSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/dmsans/DMSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/dmsans/DMSans-ExtraBold.ttf
+          weight: 800
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/caveat/Caveat-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/caveat/Caveat-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/caveat/Caveat-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/caveat/Caveat-Bold.ttf
+          weight: 700
+    - family: Space Grotesk
+      fonts:
+        - asset: assets/fonts/spacegrotesk/SpaceGrotesk-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/spacegrotesk/SpaceGrotesk-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/spacegrotesk/SpaceGrotesk-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/spacegrotesk/SpaceGrotesk-Bold.ttf
+          weight: 700
+    - family: Noto Sans Arabic
+      fonts:
+        - asset: assets/fonts/notosansarabic/NotoSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/notosansarabic/NotoSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/notosansarabic/NotoSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/notosansarabic/NotoSansArabic-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/notosansarabic/NotoSansArabic-ExtraBold.ttf
+          weight: 800
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/roboto/Roboto-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/roboto/Roboto-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/roboto/Roboto-Bold.ttf
+          weight: 700

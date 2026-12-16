@@ -1,6 +1,8 @@
 // Renders every screen with the mock backend and checks that none throws.
 // Run: flutter test test/smoke --dart-define=USE_MOCK=true
-// Set SHOTS_DIR (a folder path) to also save a picture of each screen.
+// Set SHOTS_DIR (a folder path) to also save a picture of each screen, drawn
+// with the fonts bundled in assets/fonts/.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -13,11 +15,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _shotsDir = String.fromEnvironment('SHOTS_DIR');
-const _fontsDir = String.fromEnvironment('FONTS_DIR');
+
+/// Widget tests draw every font as boxes. Load the app's bundled fonts so the
+/// saved pictures look like the app.
+Future<void> _loadBundledFonts() async {
+  final manifest = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List<dynamic>;
+  for (final entry in manifest.cast<Map<String, dynamic>>()) {
+    final loader = FontLoader(entry['family'] as String);
+    for (final font in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+}
 
 Future<void> _wait(WidgetTester tester, [int ms = 600]) async {
   for (var t = 0; t < ms; t += 50) {
@@ -64,11 +77,7 @@ void main() {
       }
       return null;
     });
-    // google_fonts reads already-downloaded fonts from the app support folder.
-    messenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (call) async {
-      return _fontsDir.isEmpty ? Directory.systemTemp.path : _fontsDir;
-    });
-    GoogleFonts.config.allowRuntimeFetching = _fontsDir.isEmpty;
+    if (_shotsDir.isNotEmpty) await _loadBundledFonts();
     SharedPreferences.setMockInitialValues({});
     await configureDependencies();
   });

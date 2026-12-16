@@ -10,7 +10,6 @@ import 'package:dawenha/features/places/domain/entities/place.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class _FakeRecommendations implements AiRecommendationsRepository {
   ApiResult<List<PlaceSuggestion>> next = const ApiSuccess([]);
@@ -45,7 +44,6 @@ const _rasAbuGalum = PlaceSuggestion(
 );
 
 void main() {
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   test('reads the backend answer: place, reason, score, distanceKm', () {
     final picks = parsePlaceSuggestions({
