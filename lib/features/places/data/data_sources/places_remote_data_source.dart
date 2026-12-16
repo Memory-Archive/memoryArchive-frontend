@@ -35,6 +35,9 @@ abstract interface class PlacesRemoteDataSource {
   /// `PUT /saved-places/:id/cover`, multipart, file in the field `cover`.
   /// [onProgress] gets 0 to 1 while the file is sent.
   Future<SavedPlace> uploadCover(String id, PickedPhoto photo, {void Function(double progress)? onProgress});
+
+  /// `DELETE /saved-places/:id/cover`: the saved place without its cover.
+  Future<SavedPlace> removeCover(String id);
 }
 
 class PlacesRemoteDataSourceImpl implements PlacesRemoteDataSource {
@@ -107,6 +110,12 @@ class PlacesRemoteDataSourceImpl implements PlacesRemoteDataSource {
   Future<void> deleteSavedPlace(String id) => _dio.delete<dynamic>(ApiEndpoints.savedPlace(id));
 
   /// Response: `{ message: "Cover photo updated", data: { savedPlace } }`.
+  @override
+  Future<SavedPlace> removeCover(String id) async {
+    final response = await _dio.delete<dynamic>(ApiEndpoints.savedPlaceCover(id));
+    return parseSavedPlace(unwrapData(response.data));
+  }
+
   @override
   Future<SavedPlace> uploadCover(String id, PickedPhoto photo, {void Function(double progress)? onProgress}) async {
     Future<Response<dynamic>> send() => _dio.put<dynamic>(

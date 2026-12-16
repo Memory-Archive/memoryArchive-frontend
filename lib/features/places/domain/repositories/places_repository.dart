@@ -50,4 +50,8 @@ abstract interface class PlacesRepository {
     PickedPhoto photo, {
     void Function(double progress)? onProgress,
   });
+
+  /// `DELETE /saved-places/:savedPlaceId/cover`: the saved place, now
+  /// without a cover.
+  Future<ApiResult<SavedPlace>> removeCover(String savedPlaceId);
 }

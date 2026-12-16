@@ -74,7 +74,7 @@ abstract final class ApiEndpoints {
   // PUT multipart/form-data with one image in the `cover` field (DAW-143):
   // JPG, PNG, WebP, GIF or HEIC, up to 5 MB. Replaces any earlier cover.
   static String savedPlaceCover(String id) => '/saved-places/$id/cover';
-  static const String savedPlaceCoverField = 'cover';
+  static const String savedPlaceCoverField = 'cover'; // DELETE the same path removes it
 
   // Then & Now comparisons. 501.
   static const String mediaComparisons = '/media-comparisons';

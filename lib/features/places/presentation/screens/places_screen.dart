@@ -190,14 +190,24 @@ class _PlacesViewState extends State<_PlacesView> {
           canvas.drawArc(Rect.fromCircle(center: Offset(x, y), radius: r), k * 9 / r, 3 / r, false, ring);
         }
       }
-      // The place's cover photo (DAW-144) in the middle of its constellation.
-      // Square corners, like every photo. No cover: just the stars.
+      // The place's cover photo (DAW-144), a round window in the middle of
+      // its constellation. No cover: just the stars.
       final cover = _images.image(resolveMediaUrl(c.place.coverUrl));
       if (cover != null) {
-        final rect = Rect.fromCenter(center: Offset(x, y), width: 64 * s, height: 64 * s);
-        drawCover(canvas, cover, rect, paint: Paint()..color = Color.fromRGBO(255, 255, 255, a));
-        canvas.drawRect(
-            rect,
+        final circle = Rect.fromCircle(center: Offset(x, y), radius: 34 * s);
+        canvas.drawCircle(
+            circle.center,
+            circle.width / 2 + 4,
+            Paint()
+              ..color = line.withValues(alpha: a * .35)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+        canvas.save();
+        canvas.clipPath(Path()..addOval(circle));
+        drawCover(canvas, cover, circle, paint: Paint()..color = Color.fromRGBO(255, 255, 255, a));
+        canvas.restore();
+        canvas.drawCircle(
+            circle.center,
+            circle.width / 2,
             Paint()
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.5

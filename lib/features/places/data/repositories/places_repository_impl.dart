@@ -94,6 +94,9 @@ class PlacesRepositoryImpl implements PlacesRepository {
     return result;
   }
 
+  @override
+  Future<ApiResult<SavedPlace>> removeCover(String savedPlaceId) => safeApiCall(() => _remote.removeCover(savedPlaceId));
+
   /// Clear messages for the cover upload's errors. The backend's own 400
   /// messages (wrong type, not an image) are already readable and kept.
   static ApiError _coverError(ApiError error) => switch (error) {

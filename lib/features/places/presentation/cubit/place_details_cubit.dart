@@ -95,7 +95,21 @@ class PlaceDetailsCubit extends Cubit<PlaceDetailsState> {
   void coverUpdated(SavedPlace updated) {
     final current = state;
     if (current is! PlaceDetailsLoaded || updated.id != savedPlaceId) return;
-    emit(current.copyWith(savedPlace: current.savedPlace.copyWith(coverUrl: updated.coverUrl)));
+    final saved = current.savedPlace;
+    // copyWith can't clear a field, so a removed cover builds the place again.
+    emit(current.copyWith(
+      savedPlace: updated.coverUrl != null
+          ? saved.copyWith(coverUrl: updated.coverUrl)
+          : SavedPlace(
+              id: saved.id,
+              place: saved.place,
+              status: saved.status,
+              notes: saved.notes,
+              targetDate: saved.targetDate,
+              isFavourite: saved.isFavourite,
+              createdAt: saved.createdAt,
+            ),
+    ));
   }
 
   Future<void> remove() async {

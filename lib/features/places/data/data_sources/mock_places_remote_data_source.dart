@@ -141,6 +141,25 @@ class MockPlacesRemoteDataSource implements PlacesRemoteDataSource {
   /// `toobig...` the backend's 413, `cloud...` its 502 (Cloudinary failed)
   /// and `busy...` its 503 with `Retry-After: 5`. Nothing is sent anywhere.
   @override
+  Future<SavedPlace> removeCover(String id) async {
+    await mockDelay(400);
+    final index = _saved.indexWhere((s) => s.id == id);
+    if (index < 0) throw mockHttpError(ApiEndpoints.savedPlaceCover(id), 404, {'message': 'Saved place not found'});
+    final old = _saved[index];
+    final updated = SavedPlace(
+      id: old.id,
+      place: old.place,
+      status: old.status,
+      notes: old.notes,
+      targetDate: old.targetDate,
+      isFavourite: old.isFavourite,
+      createdAt: old.createdAt,
+    );
+    _saved[index] = updated;
+    return updated;
+  }
+
+  @override
   Future<SavedPlace> uploadCover(String id, PickedPhoto photo, {void Function(double progress)? onProgress}) async {
     final path = ApiEndpoints.savedPlaceCover(id);
     // On the web, image_picker renames a resized photo to `scaled_<name>`.
