@@ -5,7 +5,8 @@ import 'package:latlong2/latlong.dart';
 import '../sky/sky_theme.dart';
 import 'app_map_config.dart';
 
-/// The app's map: OpenStreetMap tiles (dark blue in Night sky, light in Day sky),
+/// The app's map: OpenStreetMap tiles (tinted blue: dark in Night sky,
+/// light in Day sky),
 /// the OSM credit, the sky's background
 /// and north-up gestures, all from [AppMapConfig]. Used by the Map screen
 /// (DAW-74) and the location picker (DAW-50); each adds its own layers
@@ -69,9 +70,8 @@ class AppMap extends StatelessWidget {
             TileLayer(
               urlTemplate: AppMapConfig.tileUrl,
               userAgentPackageName: AppMapConfig.userAgentPackageName,
-              // Night sky gets dark blue tiles (see [nightTileBuilder]); Day
-              // sky keeps OSM's normal light tiles.
-              tileBuilder: tokens.day ? null : nightTileBuilder,
+              // Blue tiles in both skies: light in Day sky, dark in Night sky.
+              tileBuilder: tokens.day ? dayTileBuilder : nightTileBuilder,
             ),
             ...children,
             SimpleAttributionWidget(source: const Text(AppMapConfig.attribution), backgroundColor: tokens.card),
@@ -110,5 +110,20 @@ const ColorFilter nightTileFilter = ColorFilter.matrix(<double>[
   -0.1169, -0.3934, -0.0397, 0, 148.25, // R
   -0.1807, -0.6079, -0.0614, 0, 228.75, // G
   -0.2658, -0.8940, -0.0902, 0, 338.75, // B
+  0, 0, 0, 1, 0, // A
+]);
+
+/// Draws an OSM tile for Day sky: the light twin of [nightTileBuilder]. Pale
+/// blue land, soft blue roads (darker for bigger roads) and navy labels.
+Widget dayTileBuilder(BuildContext context, Widget tileWidget, TileImage tile) =>
+    ColorFiltered(colorFilter: dayTileFilter, child: tileWidget);
+
+/// The colour filter [dayTileBuilder] puts on each tile: a ramp on each
+/// pixel's luminance from navy #0B3A8C (black labels) to pale blue, so OSM's
+/// light background becomes #EEF4FA and its motorways #A8BAD8.
+const ColorFilter dayTileFilter = ColorFilter.matrix(<double>[
+  0.2019, 0.6793, 0.0686, 0, 11, // R
+  0.1655, 0.5566, 0.0562, 0, 58, // G
+  0.0978, 0.3292, 0.0332, 0, 140, // B
   0, 0, 0, 1, 0, // A
 ]);

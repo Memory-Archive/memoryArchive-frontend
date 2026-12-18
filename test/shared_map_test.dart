@@ -189,9 +189,9 @@ void main() {
       expect(tester.widget<TileLayer>(find.byType(TileLayer)).tileBuilder, nightTileBuilder);
     });
 
-    testWidgets('draws normal light tiles in light mode', (tester) async {
+    testWidgets('draws light blue tiles in light mode', (tester) async {
       await pumpMap(tester, const AppMap(), brightness: Brightness.light);
-      expect(tester.widget<TileLayer>(find.byType(TileLayer)).tileBuilder, isNull);
+      expect(tester.widget<TileLayer>(find.byType(TileLayer)).tileBuilder, dayTileBuilder);
     });
   });
 }
