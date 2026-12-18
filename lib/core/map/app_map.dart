@@ -5,7 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../sky/sky_theme.dart';
 import 'app_map_config.dart';
 
-/// The app's map: OpenStreetMap tiles (navy with blue roads in Night sky,
+/// The app's map: OpenStreetMap tiles (navy with pale yellow roads in Night sky,
 /// pale blue with pale yellow roads in Day sky),
 /// the OSM credit, the sky's background
 /// and north-up gestures, all from [AppMapConfig]. Used by the Map screen
@@ -71,7 +71,7 @@ class AppMap extends StatelessWidget {
               urlTemplate: AppMapConfig.tileUrl,
               userAgentPackageName: AppMapConfig.userAgentPackageName,
               // Day sky: pale blue land, pale yellow roads. Night sky: navy land,
-              // blue roads.
+              // pale yellow roads.
               tileBuilder: tokens.day ? dayTileBuilder : nightTileBuilder,
             ),
             ...children,
@@ -93,24 +93,18 @@ class AppMap extends StatelessWidget {
       );
 }
 
-/// Draws an OSM tile for Night sky: dark navy land, blue roads (brighter for
-/// bigger roads), dim blue water and light blue labels.
-///
-/// The filter turns each pixel into its inverted brightness and tints it blue,
-/// so OSM's colours (orange and pink roads, green parks) all become shades of
-/// blue that match the app instead of the red roads a plain colour inversion
-/// gives.
+/// Draws an OSM tile for Night sky: dark navy land, pale yellow roads
+/// (brightest for the biggest roads) and light labels.
 Widget nightTileBuilder(BuildContext context, Widget tileWidget, TileImage tile) =>
     ColorFiltered(colorFilter: nightTileFilter, child: tileWidget);
 
-/// The colour filter [nightTileBuilder] puts on each tile:
-/// `out = tint * (255 - luminance) + base`, with tint (0.55, 0.85, 1.25) and
-/// base (8, 12, 20), so OSM's light background becomes #101927 and its
-/// motorways #395883.
+/// The colour filter [nightTileBuilder] puts on each tile, fitted so OSM's
+/// light background becomes navy #161F28, its orange and pink roads pale
+/// yellow (#A89557 to #D1B96C), and its black labels near-white #F1F8FA.
 const ColorFilter nightTileFilter = ColorFilter.matrix(<double>[
-  -0.1169, -0.3934, -0.0397, 0, 148.25, // R
-  -0.1807, -0.6079, -0.0614, 0, 228.75, // G
-  -0.2658, -0.8940, -0.0902, 0, 338.75, // B
+  1.5112, -0.9253, -1.5589, 0, 241.4685, // R
+  1.1087, -0.7913, -1.2747, 0, 248.8772, // G
+  0.0803, -0.4825, -0.4883, 0, 250.3789, // B
   0, 0, 0, 1, 0, // A
 ]);
 
