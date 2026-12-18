@@ -6,7 +6,7 @@ import '../sky/sky_theme.dart';
 import 'app_map_config.dart';
 
 /// The app's map: OpenStreetMap tiles (navy with blue roads in Night sky,
-/// pale yellow with dark blue roads in Day sky),
+/// pale blue with pale yellow roads in Day sky),
 /// the OSM credit, the sky's background
 /// and north-up gestures, all from [AppMapConfig]. Used by the Map screen
 /// (DAW-74) and the location picker (DAW-50); each adds its own layers
@@ -70,7 +70,7 @@ class AppMap extends StatelessWidget {
             TileLayer(
               urlTemplate: AppMapConfig.tileUrl,
               userAgentPackageName: AppMapConfig.userAgentPackageName,
-              // Day sky: pale yellow land, dark blue roads. Night sky: navy land,
+              // Day sky: pale blue land, pale yellow roads. Night sky: navy land,
               // blue roads.
               tileBuilder: tokens.day ? dayTileBuilder : nightTileBuilder,
             ),
@@ -115,16 +115,16 @@ const ColorFilter nightTileFilter = ColorFilter.matrix(<double>[
 ]);
 
 /// Draws an OSM tile for Day sky: the light twin of [nightTileBuilder]. Pale
-/// yellow land with dark blue roads (darkest for the biggest roads).
+/// blue land, pale yellow roads and navy labels.
 Widget dayTileBuilder(BuildContext context, Widget tileWidget, TileImage tile) =>
     ColorFiltered(colorFilter: dayTileFilter, child: tileWidget);
 
-/// The colour filter [dayTileBuilder] puts on each tile: a steep yellow-to-blue
-/// ramp on each pixel's luminance, so OSM's light background becomes pale yellow
-/// #FBF5DC, its motorways dark blue #1B408F, and anything darker (labels) near black.
+/// The colour filter [dayTileBuilder] puts on each tile, fitted so OSM's light
+/// background becomes pale blue #EAF0F3, its orange and pink roads pale
+/// yellow (#DFC97C to #FFEA98), and its black labels navy #103A7D.
 const ColorFilter dayTileFilter = ColorFilter.matrix(<double>[
-  0.6464, 2.1746, 0.2195, 0, -475.6892, // R
-  0.5229, 1.7590, 0.1776, 0, -342.8108, // G
-  0.2212, 0.7442, 0.0751, 0, -28.6892, // B
+  0.9529, 0.2300, -0.2888, 0, 16.0017, // R
+  0.3803, 0.3702, 0.0050, 0, 58.5607, // G
+  -1.0775, 0.6913, 0.9148, 0, 125.8297, // B
   0, 0, 0, 1, 0, // A
 ]);
