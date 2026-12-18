@@ -114,16 +114,16 @@ const ColorFilter nightTileFilter = ColorFilter.matrix(<double>[
 ]);
 
 /// Draws an OSM tile for Day sky: the light twin of [nightTileBuilder]. Pale
-/// blue land, soft blue roads (darker for bigger roads) and navy labels.
+/// blue land with dark blue roads (darkest for the biggest roads).
 Widget dayTileBuilder(BuildContext context, Widget tileWidget, TileImage tile) =>
     ColorFiltered(colorFilter: dayTileFilter, child: tileWidget);
 
-/// The colour filter [dayTileBuilder] puts on each tile: a ramp on each
-/// pixel's luminance from navy #0B3A8C (black labels) to pale blue, so OSM's
-/// light background becomes #EEF4FA and its motorways #A8BAD8.
+/// The colour filter [dayTileBuilder] puts on each tile: a steep blue ramp on
+/// each pixel's luminance, so OSM's light background becomes #EEF4FA, its
+/// motorways dark blue #1B408F, and anything darker (labels) near black.
 const ColorFilter dayTileFilter = ColorFilter.matrix(<double>[
-  0.2019, 0.6793, 0.0686, 0, 11, // R
-  0.1655, 0.5566, 0.0562, 0, 58, // G
-  0.0978, 0.3292, 0.0332, 0, 140, // B
+  0.6091, 2.0490, 0.2068, 0, -446.7027, // R
+  0.5200, 1.7493, 0.1766, 0, -340.5811, // G
+  0.3074, 1.0341, 0.1044, 0, -95.5811, // B
   0, 0, 0, 1, 0, // A
 ]);
