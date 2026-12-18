@@ -183,5 +183,15 @@ void main() {
       final map = await pumpMap(tester, const AppMap(), brightness: Brightness.light);
       expect(map.options.backgroundColor, Sky.dayBg);
     });
+
+    testWidgets('draws dark blue tiles in dark mode', (tester) async {
+      await pumpMap(tester, const AppMap());
+      expect(tester.widget<TileLayer>(find.byType(TileLayer)).tileBuilder, nightTileBuilder);
+    });
+
+    testWidgets('draws light blue tiles in light mode', (tester) async {
+      await pumpMap(tester, const AppMap(), brightness: Brightness.light);
+      expect(tester.widget<TileLayer>(find.byType(TileLayer)).tileBuilder, dayTileBuilder);
+    });
   });
 }
