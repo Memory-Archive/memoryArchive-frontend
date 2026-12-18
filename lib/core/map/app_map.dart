@@ -5,7 +5,8 @@ import 'package:latlong2/latlong.dart';
 import '../sky/sky_theme.dart';
 import 'app_map_config.dart';
 
-/// The app's map: OpenStreetMap tiles, the OSM credit, the sky's background
+/// The app's map: OpenStreetMap tiles (dark in Night sky, light in Day sky),
+/// the OSM credit, the sky's background
 /// and north-up gestures, all from [AppMapConfig]. Used by the Map screen
 /// (DAW-74) and the location picker (DAW-50); each adds its own layers
 /// (markers, a pin) through [children].
@@ -65,7 +66,14 @@ class AppMap extends StatelessWidget {
           mapController: mapController,
           options: options,
           children: [
-            TileLayer(urlTemplate: AppMapConfig.tileUrl, userAgentPackageName: AppMapConfig.userAgentPackageName),
+            TileLayer(
+              urlTemplate: AppMapConfig.tileUrl,
+              userAgentPackageName: AppMapConfig.userAgentPackageName,
+              // Night sky gets dark tiles: the same OSM tiles, inverted and
+              // hue-rotated by flutter_map's own filter, so roads and labels
+              // stay readable. Day sky keeps OSM's normal light tiles.
+              tileBuilder: tokens.day ? null : darkModeTileBuilder,
+            ),
             ...children,
             SimpleAttributionWidget(source: const Text(AppMapConfig.attribution), backgroundColor: tokens.card),
           ],
