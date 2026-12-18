@@ -184,9 +184,9 @@ void main() {
       expect(map.options.backgroundColor, Sky.dayBg);
     });
 
-    testWidgets('draws dark tiles in dark mode', (tester) async {
+    testWidgets('draws dark blue tiles in dark mode', (tester) async {
       await pumpMap(tester, const AppMap());
-      expect(tester.widget<TileLayer>(find.byType(TileLayer)).tileBuilder, darkModeTileBuilder);
+      expect(tester.widget<TileLayer>(find.byType(TileLayer)).tileBuilder, nightTileBuilder);
     });
 
     testWidgets('draws normal light tiles in light mode', (tester) async {

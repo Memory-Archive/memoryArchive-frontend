@@ -5,7 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../sky/sky_theme.dart';
 import 'app_map_config.dart';
 
-/// The app's map: OpenStreetMap tiles (dark in Night sky, light in Day sky),
+/// The app's map: OpenStreetMap tiles (dark blue in Night sky, light in Day sky),
 /// the OSM credit, the sky's background
 /// and north-up gestures, all from [AppMapConfig]. Used by the Map screen
 /// (DAW-74) and the location picker (DAW-50); each adds its own layers
@@ -69,10 +69,9 @@ class AppMap extends StatelessWidget {
             TileLayer(
               urlTemplate: AppMapConfig.tileUrl,
               userAgentPackageName: AppMapConfig.userAgentPackageName,
-              // Night sky gets dark tiles: the same OSM tiles, inverted and
-              // hue-rotated by flutter_map's own filter, so roads and labels
-              // stay readable. Day sky keeps OSM's normal light tiles.
-              tileBuilder: tokens.day ? null : darkModeTileBuilder,
+              // Night sky gets dark blue tiles (see [nightTileBuilder]); Day
+              // sky keeps OSM's normal light tiles.
+              tileBuilder: tokens.day ? null : nightTileBuilder,
             ),
             ...children,
             SimpleAttributionWidget(source: const Text(AppMapConfig.attribution), backgroundColor: tokens.card),
@@ -92,3 +91,24 @@ class AppMap extends StatelessWidget {
         onPositionChanged: onPositionChanged,
       );
 }
+
+/// Draws an OSM tile for Night sky: dark navy land, blue roads (brighter for
+/// bigger roads), dim blue water and light blue labels.
+///
+/// The filter turns each pixel into its inverted brightness and tints it blue,
+/// so OSM's colours (orange and pink roads, green parks) all become shades of
+/// blue that match the app instead of the red roads a plain colour inversion
+/// gives.
+Widget nightTileBuilder(BuildContext context, Widget tileWidget, TileImage tile) =>
+    ColorFiltered(colorFilter: nightTileFilter, child: tileWidget);
+
+/// The colour filter [nightTileBuilder] puts on each tile:
+/// `out = tint * (255 - luminance) + base`, with tint (0.55, 0.85, 1.25) and
+/// base (8, 12, 20), so OSM's light background becomes #101927 and its
+/// motorways #395883.
+const ColorFilter nightTileFilter = ColorFilter.matrix(<double>[
+  -0.1169, -0.3934, -0.0397, 0, 148.25, // R
+  -0.1807, -0.6079, -0.0614, 0, 228.75, // G
+  -0.2658, -0.8940, -0.0902, 0, 338.75, // B
+  0, 0, 0, 1, 0, // A
+]);
