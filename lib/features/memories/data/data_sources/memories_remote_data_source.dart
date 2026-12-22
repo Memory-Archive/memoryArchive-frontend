@@ -9,12 +9,17 @@ import '../models/memory_dto.dart';
 /// The backend's memory routes. A 501 (route not built) becomes a "coming
 /// soon" state in the repository.
 abstract interface class MemoriesRemoteDataSource {
+  /// `GET /memories`. [query] is the keyword search on title and note (`q`,
+  /// 1-200 characters); [from] / [to] are `YYYY-MM-DD`.
   Future<Paged<MemoryDto>> getPage({
     required int page,
     required int limit,
     required String sort,
     String? placeId,
     bool favouritesOnly = false,
+    String? query,
+    String? from,
+    String? to,
   });
 
   Future<MemoryDto> getById(String id);
@@ -59,6 +64,9 @@ class MemoriesRemoteDataSourceImpl implements MemoriesRemoteDataSource {
     required String sort,
     String? placeId,
     bool favouritesOnly = false,
+    String? query,
+    String? from,
+    String? to,
   }) async {
     final response = await _dio.get<dynamic>(
       ApiEndpoints.memories,
@@ -67,6 +75,9 @@ class MemoriesRemoteDataSourceImpl implements MemoriesRemoteDataSource {
         'limit': limit,
         'sort': sort,
         'placeId': ?placeId,
+        'q': ?query,
+        'from': ?from,
+        'to': ?to,
 
         if (favouritesOnly) 'favourite': 'true',
       },

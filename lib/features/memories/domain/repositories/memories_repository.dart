@@ -6,12 +6,17 @@ import '../entities/memory_search_hit.dart';
 
 abstract interface class MemoriesRepository {
   /// `GET /memories` (the user's own memories, newest first by default).
+  /// [query] is a keyword search on title and note (`q`, up to 200
+  /// characters); [from] / [to] limit the memory date.
   Future<ApiResult<Paged<Memory>>> getPage({
     int page = 1,
     int limit = 20,
     MemorySort sort = MemorySort.newest,
     String? placeId,
     bool favouritesOnly = false,
+    String? query,
+    DateTime? from,
+    DateTime? to,
   });
 
   /// Newest memories for Home.

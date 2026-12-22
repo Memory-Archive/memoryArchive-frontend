@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dawenha/core/constants/app_strings.dart';
 import 'package:dawenha/core/networking/api_error.dart';
 import 'package:dawenha/core/networking/api_result.dart';
+import 'package:dawenha/core/networking/paged.dart';
 import 'package:dawenha/features/memories/data/data_sources/mock_memories_remote_data_source.dart';
 import 'package:dawenha/features/memories/data/models/memory_dto.dart';
 import 'package:dawenha/features/memories/data/repositories/memories_repository_impl.dart';
@@ -14,11 +15,29 @@ import 'package:dawenha/features/timeline/presentation/widgets/memory_search_res
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Records every search and answers with [next] (or waits for [gate]).
+/// Records every search and answers with [next] (or waits for [gate]). The
+/// keyword search (`GET /memories?q=`) answers with [keywordNext].
 class _FakeMemories implements MemoriesRepository {
   final List<({String query, DateTime? from, DateTime? to})> calls = [];
+  final List<({String? query, DateTime? from, DateTime? to})> keywordCalls = [];
   ApiResult<List<MemorySearchHit>> next = const ApiSuccess([]);
+  ApiResult<Paged<Memory>> keywordNext = const ApiSuccess(Paged(items: [], page: 1, totalPages: 1, total: 0));
   Completer<void>? gate;
+
+  @override
+  Future<ApiResult<Paged<Memory>>> getPage({
+    int page = 1,
+    int limit = 20,
+    MemorySort sort = MemorySort.newest,
+    String? placeId,
+    bool favouritesOnly = false,
+    String? query,
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    keywordCalls.add((query: query, from: from, to: to));
+    return keywordNext;
+  }
 
   @override
   Future<ApiResult<List<MemorySearchHit>>> search(String query, {DateTime? from, DateTime? to, int limit = 20}) async {
@@ -76,6 +95,14 @@ void main() {
       expect(hits.first.score, greaterThanOrEqualTo(.80));
     });
 
+    test('keyword search (GET /memories?q=) finds words in the title or note', () async {
+      final repo = MemoriesRepositoryImpl(MockMemoriesRemoteDataSource());
+      final result = await repo.getPage(query: 'corniche');
+      final titles = (result as ApiSuccess<Paged<Memory>>).data.items.map((m) => m.title);
+      expect(titles, contains('Corniche at sunset'));
+      expect(titles, isNot(contains('Last summer swim')));
+    });
+
     test('a date range leaves out memories outside it', () async {
       final repo = MemoriesRepositoryImpl(MockMemoriesRemoteDataSource());
       final result = await repo.search('corniche', from: DateTime(1990), to: DateTime(1990, 12, 31));
@@ -130,14 +157,81 @@ void main() {
       expect(repo.calls.last.from, isNull);
     });
 
-    test('a 503 from the AI service says search is not available', () async {
-      repo.next = ApiFailure(ApiError.fromResponse(503, {'message': 'Search is unavailable'}));
-      cubit
-        ..type('sea')
-        ..submit();
-      await Future<void>.delayed(Duration.zero);
-      expect(cubit.state.status, MemorySearchStatus.failure);
-      expect(cubit.state.error, AppStrings.aiUnavailable);
+    group('AI service down (503): keyword fallback, DAW-192', () {
+      setUp(() => repo.next = ApiFailure(ApiError.fromResponse(503, {'message': 'Search is unavailable'})));
+
+      test('shows keyword matches for the same words and year', () async {
+        repo.keywordNext = ApiSuccess(Paged(items: [_memory('k1')], page: 1, totalPages: 1, total: 1));
+        cubit
+          ..setYear(2023)
+          ..type('  dahab  ')
+          ..submit();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.status, MemorySearchStatus.results);
+        expect(cubit.state.keywordMatches, isTrue);
+        expect(cubit.state.hits.single.memory.id, 'k1');
+        expect(cubit.state.hits.single.score, isNull);
+        expect(repo.keywordCalls.single.query, 'dahab');
+        expect(repo.keywordCalls.single.from, DateTime(2023));
+        expect(repo.keywordCalls.single.to, DateTime(2023, 12, 31));
+      });
+
+      test('no keyword matches shows the usual no results', () async {
+        cubit
+          ..type('volcano')
+          ..submit();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.status, MemorySearchStatus.results);
+        expect(cubit.state.hits, isEmpty);
+      });
+
+      test('a query longer than 200 characters is cut for the keyword search', () async {
+        cubit
+          ..type('a' * 300)
+          ..submit();
+        await Future<void>.delayed(Duration.zero);
+        expect(repo.keywordCalls.single.query!.length, 200);
+      });
+
+      test('if the keyword search fails too, Try again shows its error', () async {
+        repo.keywordNext = ApiFailure(ApiError.fromResponse(500, {'message': 'Something broke'}));
+        cubit
+          ..type('sea')
+          ..submit();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.status, MemorySearchStatus.failure);
+        expect(cubit.state.error, AppStrings.genericError); // a 500's text is never shown
+      });
+
+      test('semantic search working again clears the keyword note', () async {
+        repo.keywordNext = ApiSuccess(Paged(items: [_memory('k1')], page: 1, totalPages: 1, total: 1));
+        cubit
+          ..type('sea')
+          ..submit();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.keywordMatches, isTrue);
+        repo.next = ApiSuccess([MemorySearchHit(memory: _memory('s1'), score: .9)]);
+        cubit.retry();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.keywordMatches, isFalse);
+        expect(cubit.state.hits.single.memory.id, 's1');
+      });
+    });
+
+    test('other failures still show the error with Try again, no fallback', () async {
+      for (final error in [
+        ApiError.fromResponse(500, {'message': 'Server error'}),
+        ApiError.fromResponse(429, {'message': 'Too many searches'}),
+      ]) {
+        repo.next = ApiFailure(error);
+        cubit
+          ..type('sea ${error.statusCode}')
+          ..submit();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.status, MemorySearchStatus.failure);
+        expect(cubit.state.error, error.message);
+      }
+      expect(repo.keywordCalls, isEmpty);
     });
 
     test('an older answer never replaces a newer one', () async {
@@ -201,6 +295,23 @@ void main() {
       expect(find.textContaining('3 DEC 2023 · BLUE HOLE, DAHAB'), findsWidgets);
       await tester.tap(find.text('Dahab with the cousins'));
       expect(opened, same(hit));
+    });
+
+    testWidgets('keyword matches say so and are newest first', (tester) async {
+      await pump(
+        tester,
+        MemorySearchState(
+          status: MemorySearchStatus.results,
+          query: 'dahab',
+          keywordMatches: true,
+          hits: [MemorySearchHit(memory: _memory('k1'))],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('match'), findsWidgets);
+      expect(find.textContaining('Showing keyword matches'), findsOneWidget);
+      expect(find.text('Newest first'), findsOneWidget);
+      expect(find.text('Best match'), findsNothing);
     });
 
     testWidgets('no results invites other words', (tester) async {
