@@ -44,7 +44,7 @@ in [mock mode](#mock-mode).
 | Forgot password | Sends the reset email ("a comet to your inbox") | `POST /auth/forgot-password` | ✅ |
 | Reset password | Opened by the link in the email (`/reset-password?token=...`) | `POST /auth/reset-password` | ✅ |
 | Home (sky) | Every memory is a star, grouped by place into constellations. Drag to fly, pinch to zoom, tap a place to fly inside it, **hold** anywhere to start a new memory or place. Drafts banner, "On this day" card (memories from today's date in earlier years), Then & Now card | `GET /memories?limit=100`, `GET /memories/on-this-day?date=` | ✅ |
-| Timeline | Fly back through the years; year rail to jump; loads 20 at a time | `GET /memories?page=&limit=20` | ✅ |
+| Timeline | Fly back through the years; year rail to jump; loads 20 at a time. **Search** by meaning ("that windy beach day"), with a year filter. If the AI service is down (503), it falls back to keyword matches on titles and notes and says so | `GET /memories?page=&limit=20`, `GET /memories/search`, fallback `GET /memories?q=` | ✅ |
 | New memory | Up to 10 photos (gallery or camera), drag one in to make it the cover, **✦ Fill in from photo** reads the date and place from the photo, auto-saved draft, then **throw** the card into the sky to save | `POST /memories`, `POST /memories/:id/media`, `GET /places?lat&lng` | ✅ |
 | Memory details | Photos spin like cards, date, place, note, tags, ☆ favourite. Shows a Then & Now card only when the place has one | `GET /memories/:id`, `POST`/`DELETE /memories/:id/favourite` | ✅ |
 | Edit memory | Same form, filled in; add or remove photos, change the cover; **Hold to delete** (with Undo) | `PATCH /memories/:id`, `DELETE /memories/:id`, `/media/:id` | ✅ |
@@ -298,10 +298,8 @@ The user is refreshed from `GET /users/me` whenever Profile opens.
    friends, notifications, comments, reactions, collections and invitations,
    reminders, recommendations, media comparisons, activity logs.
 2. **AI.** Semantic memory search (the semester 1 AI feature) runs in its own
-   service, [`Memory-Archive/memoryArchive-ai`](https://github.com/Memory-Archive/memoryArchive-ai);
-   the backend's `feature/ai-search` branch isn't merged yet. In this repo,
-   `feat/DAW-88-ai-screens` (AI chat and place recommendations) isn't merged:
-   those are planned for semester 2.
+   service, [`Memory-Archive/memoryArchive-ai`](https://github.com/Memory-Archive/memoryArchive-ai),
+   called by the backend's `GET /memories/search`.
 3. **Then & Now isn't saved.** It's made again from the memories each time,
    so `/media-comparisons` isn't needed.
 4. **Location picker on a map** (DAW-50, OpenStreetMap) isn't in the app yet.

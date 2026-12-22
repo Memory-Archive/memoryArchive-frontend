@@ -22,6 +22,7 @@ class MemorySearchState {
     this.year,
     this.hits = const [],
     this.error,
+    this.keywordMatches = false,
   });
 
   final MemorySearchStatus status;
@@ -31,6 +32,10 @@ class MemorySearchState {
   final int? year;
   final List<MemorySearchHit> hits;
   final String? error;
+
+  /// True when semantic search was down (503) and [hits] come from the
+  /// keyword search on titles and notes instead, newest first, with no score.
+  final bool keywordMatches;
 
   /// The results panel replaces the Timeline while there's a query.
   bool get active => query.trim().isNotEmpty;
@@ -54,6 +59,7 @@ class MemorySearchState {
     int? Function()? year,
     List<MemorySearchHit>? hits,
     String? error,
+    bool? keywordMatches,
   }) =>
       MemorySearchState(
         status: status ?? this.status,
@@ -61,12 +67,18 @@ class MemorySearchState {
         year: year == null ? this.year : year(),
         hits: hits ?? this.hits,
         error: error,
+        keywordMatches: keywordMatches ?? this.keywordMatches,
       );
 }
 
 /// Semantic memory search on the Timeline (`GET /memories/search`). Searches
 /// a moment after the user stops typing, so a sentence is one request (the
 /// server allows 30 a minute).
+///
+/// When the AI service is down the backend answers 503. Then the cubit falls
+/// back to the keyword search on titles and notes (`GET /memories?q=`) with
+/// the same year, as the graduation book's activity diagram AD-07 says
+/// (DAW-192). Other failures show the error with "Try again".
 class MemorySearchCubit extends Cubit<MemorySearchState> {
   MemorySearchCubit(this._memories, {this.debounce = const Duration(milliseconds: 450)})
       : super(const MemorySearchState());
@@ -76,6 +88,12 @@ class MemorySearchCubit extends Cubit<MemorySearchState> {
 
   static const int minLength = 2;
   static const int maxLength = 500;
+
+  /// The backend's limit for the keyword search's `q`.
+  static const int keywordMaxLength = 200;
+
+  /// Keyword results to show (newest first).
+  static const int keywordLimit = 20;
 
   Timer? _timer;
 
@@ -125,23 +143,40 @@ class MemorySearchCubit extends Cubit<MemorySearchState> {
   Future<void> _run() async {
     final id = ++_request;
     final year = state.year;
-    final result = await _memories.search(
-      state.query,
-      from: year == null ? null : DateTime(year),
-      to: year == null ? null : DateTime(year, 12, 31),
-    );
+    final from = year == null ? null : DateTime(year);
+    final to = year == null ? null : DateTime(year, 12, 31);
+    final result = await _memories.search(state.query, from: from, to: to);
     if (isClosed || id != _request) return;
     switch (result) {
       case ApiSuccess(:final data):
-        emit(state.copyWith(status: MemorySearchStatus.results, hits: data));
+        emit(state.copyWith(status: MemorySearchStatus.results, hits: data, keywordMatches: false));
+      case ApiFailure(:final error) when error.statusCode == 503:
+        await _keywordFallback(id, from: from, to: to);
       case ApiFailure(:final error):
-        emit(state.copyWith(
-          status: MemorySearchStatus.failure,
-          hits: const [],
-          error: error.isServiceUnavailable ? AppStrings.aiUnavailable : error.message,
-        ));
+        _fail(error.isServiceUnavailable ? AppStrings.aiUnavailable : error.message);
     }
   }
+
+  /// Semantic search is down: search titles and notes for the words instead.
+  Future<void> _keywordFallback(int id, {DateTime? from, DateTime? to}) async {
+    var query = state.query.trim();
+    if (query.length > keywordMaxLength) query = query.substring(0, keywordMaxLength);
+    final result = await _memories.getPage(limit: keywordLimit, query: query, from: from, to: to);
+    if (isClosed || id != _request) return;
+    switch (result) {
+      case ApiSuccess(:final data):
+        emit(state.copyWith(
+          status: MemorySearchStatus.results,
+          hits: [for (final m in data.items) MemorySearchHit(memory: m)],
+          keywordMatches: true,
+        ));
+      case ApiFailure(:final error):
+        _fail(error.message);
+    }
+  }
+
+  void _fail(String message) =>
+      emit(state.copyWith(status: MemorySearchStatus.failure, hits: const [], error: message, keywordMatches: false));
 
   @override
   Future<void> close() {

@@ -79,10 +79,22 @@ class MockMemoriesRemoteDataSource implements MemoriesRemoteDataSource {
     required String sort,
     String? placeId,
     bool favouritesOnly = false,
+    String? query,
+    String? from,
+    String? to,
   }) async {
     await mockDelay(400);
     var list = _memories.where((m) => placeId == null || m.placeId == placeId);
     if (favouritesOnly) list = list.where((m) => m.isFavourite);
+    // Like the backend's `q`: the text appears in the title or the note.
+    final q = query?.trim().toLowerCase();
+    if (q != null && q.isNotEmpty) {
+      list = list.where((m) => m.title.toLowerCase().contains(q) || (m.description ?? '').toLowerCase().contains(q));
+    }
+    final fromDate = from == null ? null : DateTime.parse(from);
+    final toDate = to == null ? null : DateTime.parse(to);
+    if (fromDate != null) list = list.where((m) => !m.memoryDate.isBefore(fromDate));
+    if (toDate != null) list = list.where((m) => !m.memoryDate.isAfter(toDate));
     final sorted = list.toList()
       ..sort((a, b) => sort == 'oldest'
           ? a.memoryDate.compareTo(b.memoryDate)

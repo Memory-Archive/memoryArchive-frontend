@@ -79,25 +79,42 @@ class MemorySearchResults extends StatelessWidget {
           separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 12 : 10),
           itemBuilder: (context, i) {
             if (i == 0) {
+              final keyword = state.keywordMatches;
+              final header = Row(
+                children: [
+                  Expanded(
+                    child: Text.rich(TextSpan(children: [
+                      TextSpan(
+                        text: '$count ${count == 1 ? 'star' : 'stars'}',
+                        style: Sky.body2(size: 15, weight: FontWeight.w700, color: tokens.accent),
+                      ),
+                      TextSpan(
+                        text: keyword
+                            ? (count == 1 ? ' matches your words' : ' match your words')
+                            : (count == 1 ? ' feels like this' : ' feel like this'),
+                        style: Sky.body2(size: 15, weight: FontWeight.w700, color: tokens.fg),
+                      ),
+                    ])),
+                  ),
+                  Text(keyword ? 'Newest first' : 'Best match', style: Sky.body2(size: 12, color: tokens.muted)),
+                ],
+              );
               return Semantics(
                 liveRegion: true,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text.rich(TextSpan(children: [
-                        TextSpan(
-                          text: '$count ${count == 1 ? 'star' : 'stars'}',
-                          style: Sky.body2(size: 15, weight: FontWeight.w700, color: tokens.accent),
-                        ),
-                        TextSpan(
-                          text: count == 1 ? ' feels like this' : ' feel like this',
-                          style: Sky.body2(size: 15, weight: FontWeight.w700, color: tokens.fg),
-                        ),
-                      ])),
-                    ),
-                    Text('Best match', style: Sky.body2(size: 12, color: tokens.muted)),
-                  ],
-                ),
+                child: !keyword
+                    ? header
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          header,
+                          const SizedBox(height: 4),
+                          // Semantic search was down (503); these are word matches.
+                          Text(
+                            'Showing keyword matches. Search by meaning is unavailable right now.',
+                            style: Sky.body2(size: 12, color: tokens.muted),
+                          ),
+                        ],
+                      ),
               );
             }
             final hit = state.hits[i - 1];

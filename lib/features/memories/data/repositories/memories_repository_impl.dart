@@ -21,6 +21,9 @@ class MemoriesRepositoryImpl implements MemoriesRepository {
     MemorySort sort = MemorySort.newest,
     String? placeId,
     bool favouritesOnly = false,
+    String? query,
+    DateTime? from,
+    DateTime? to,
   }) =>
       safeApiCall(() async {
         final result = await _remote.getPage(
@@ -29,6 +32,9 @@ class MemoriesRepositoryImpl implements MemoriesRepository {
           sort: sort.name,
           placeId: placeId,
           favouritesOnly: favouritesOnly,
+          query: query,
+          from: from == null ? null : AppDateFormat.apiDate(from),
+          to: to == null ? null : AppDateFormat.apiDate(to),
         );
         return result.map((dto) => dto.toEntity());
       });
