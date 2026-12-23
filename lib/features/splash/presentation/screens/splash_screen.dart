@@ -13,7 +13,7 @@ import '../../../../core/sky/sky_scene.dart';
 import '../../../../core/sky/sky_theme.dart';
 import '../../../../core/sky/sky_widgets.dart';
 
-/// Splash: stars fly together to spell "layaly". A tap scatters them and
+/// Splash: stars fly together to spell "zekra". A tap scatters them and
 /// the pointer pushes them aside. While the saved session is checked it says
 /// "Opening your sky…". Logged in, the router then moves on to Home by
 /// itself. Logged out, the splash stays and shows "Begin" (onboarding) and
@@ -68,7 +68,7 @@ class _SplashScreenState extends State<SplashScreen> {
     super.dispose();
   }
 
-  /// Samples the word "layaly" every 3 px, like the prototype.
+  /// Samples the word "zekra" every 3 px, like the prototype.
   Future<void> _build(Size size) async {
     if (_building || size == _builtFor || size.isEmpty) return;
     _building = true;
@@ -76,7 +76,7 @@ class _SplashScreenState extends State<SplashScreen> {
     const h = 220;
     var fs = 92.0;
     TextPainter painter() => TextPainter(
-          text: TextSpan(text: 'layaly', style: Sky.heading(size: fs, color: Colors.white, height: 1)),
+          text: TextSpan(text: 'zekra', style: Sky.heading(size: fs, color: Colors.white, height: 1)),
           textDirection: TextDirection.ltr,
         )..layout();
     var tp = painter();
@@ -179,7 +179,7 @@ class _SplashScreenState extends State<SplashScreen> {
               top: 64 * box.maxHeight / Sky.designHeight,
               child: IgnorePointer(
                 child: Text(
-                  'ليالي · LAYALY',
+                  'ذكرى · ZEKRA',
                   textAlign: TextAlign.center,
                   style: Sky.body2(size: 12, color: tokens.muted, letterSpacing: 12 * .3),
                 ),

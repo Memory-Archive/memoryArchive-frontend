@@ -7,9 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _FakeSessionsRepository implements SessionsRepository {
   ApiResult<List<DeviceSession>> listResult = ApiSuccess([
-    const DeviceSession(id: 'here', deviceName: 'Layaly app (android)', isCurrent: true),
-    const DeviceSession(id: 'laptop', deviceName: 'Layaly app (web)'),
-    const DeviceSession(id: 'iphone', deviceName: 'Layaly app (iOS)'),
+    const DeviceSession(id: 'here', deviceName: 'Zekra app (android)', isCurrent: true),
+    const DeviceSession(id: 'laptop', deviceName: 'Zekra app (web)'),
+    const DeviceSession(id: 'iphone', deviceName: 'Zekra app (iOS)'),
   ]);
 
   /// Session ids whose sign out fails; `*` makes every one answer 501.

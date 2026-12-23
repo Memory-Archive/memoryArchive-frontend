@@ -1,7 +1,7 @@
-# Layaly: Flutter app
+# Zekra: Flutter app
 
-The Flutter app for **Layaly** (ليالي), our graduation project (formerly
-Dawenha / Memories Archive). Every memory is a star and every place is a
+The Flutter app for **Zekra** (ذكرى), our graduation project (formerly
+Layaly, Dawenha and Memories Archive). Every memory is a star and every place is a
 constellation: you save places, make memories there with photos, a note, a
 date and a place, and fly through them as a living night sky.
 
@@ -37,7 +37,7 @@ in [mock mode](#mock-mode).
 
 | Screen | What it does | Backend route | Backend |
 | --- | --- | --- | --- |
-| Splash | Stars fly together to spell "layaly" (tap to scatter them). While the saved login is checked it says "Opening your sky…". Logged in: goes to Home by itself. Logged out: shows **Begin** (onboarding) and **I already have a sky** (log in) | `POST /auth/refresh` | ✅ |
+| Splash | Stars fly together to spell "zekra" (tap to scatter them). While the saved login is checked it says "Opening your sky…". Logged in: goes to Home by itself. Logged out: shows **Begin** (onboarding) and **I already have a sky** (log in) | `POST /auth/refresh` | ✅ |
 | Onboarding | 3 playful steps: tap to light stars, connect a constellation, spin a galaxy. **Swipe** left / right between steps (or tap Next); playing is optional. Last step: Log in or Create my sky. Opens from the splash's Begin | none | |
 | Log in | Every letter you type lights a star; shakes on a wrong password; a 429 shows a countdown | `POST /auth/login` | ✅ |
 | Create account | A strong password draws a constellation; fields checked as you type; logs in afterwards | `POST /auth/signup` | ✅ |
@@ -82,7 +82,7 @@ flutter run --dart-define=USE_MOCK=true
 Then do the [platform settings](#platform-settings-one-time) below.
 
 - **Why `dawenha`?** It's the code's package name (every `import 'package:dawenha/...'`
-  uses it). The name people see is **Layaly**; set it in the platform
+  uses it). The name people see is **Zekra**; set it in the platform
   settings. Don't rename the package: it would mean editing every import.
 - **Old platform folders:** if yours were made with another name
   (`memories_archive`), delete `android/` and `ios/`, run step 1 again, and
@@ -170,7 +170,7 @@ Do these after `flutter create`. They live in folders that aren't in git, so
 <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
 
 <!-- the name under the app icon; http:// to a local backend (development only) -->
-<application android:label="Layaly" android:usesCleartextTraffic="true" ...>
+<application android:label="Zekra" android:usesCleartextTraffic="true" ...>
 ```
 
 ### Android: fingerprint / face unlock
@@ -206,7 +206,7 @@ fallback.
 
 ```xml
 <key>CFBundleDisplayName</key>
-<string>Layaly</string>
+<string>Zekra</string>
 <key>NSAppTransportSecurity</key>
 <dict><key>NSAllowsLocalNetworking</key><true/></dict>
 <key>NSPhotoLibraryUsageDescription</key>
@@ -216,7 +216,7 @@ fallback.
 <key>NSLocationWhenInUseUsageDescription</key>
 <string>Save the place you're at.</string>
 <key>NSFaceIDUsageDescription</key>
-<string>Unlock Layaly with Face ID.</string>
+<string>Unlock Zekra with Face ID.</string>
 ```
 
 (If `CFBundleDisplayName` is already there, change its value instead of adding
@@ -225,7 +225,7 @@ it twice.) For building for iPhone without a Mac, see the project doc
 
 ### Web
 
-Nothing to do: the tab title and app name are already Layaly (`web/`). In
+Nothing to do: the tab title and app name are already Zekra (`web/`). In
 development the backend accepts browser requests from any `localhost` port;
 other addresses must be listed in `CORS_ORIGIN` in the backend's `.env`.
 
