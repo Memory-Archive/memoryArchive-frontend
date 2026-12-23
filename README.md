@@ -1,7 +1,6 @@
 # Zekra: Flutter app
 
-The Flutter app for **Zekra** (ذكرى), our graduation project (formerly
-Layaly, Dawenha and Memories Archive). Every memory is a star and every place is a
+The Flutter app for **Zekra** (ذكرى), our graduation project. Every memory is a star and every place is a
 constellation: you save places, make memories there with photos, a note, a
 date and a place, and fly through them as a living night sky.
 
@@ -49,9 +48,10 @@ in [mock mode](#mock-mode).
 | Memory details | Photos spin like cards, date, place, note, tags, ☆ favourite. Shows a Then & Now card only when the place has one | `GET /memories/:id`, `POST`/`DELETE /memories/:id/favourite` | ✅ |
 | Edit memory | Same form, filled in; add or remove photos, change the cover; **Hold to delete** (with Undo) | `PATCH /memories/:id`, `DELETE /memories/:id`, `/media/:id` | ✅ |
 | Drafts | Kept **on the phone only**. Tap a draft for **Finish** / **Delete**, hold it to warm it, or flick it down to let it go. Deleting has a few seconds to Undo | none | |
-| Places | Each saved place is a constellation on a carousel; swipe between them; search; All / Visited / Want to go | `GET /saved-places` | ✅ |
+| Places | Each saved place is a constellation on a carousel; swipe between them; search; All / Visited / Want to go; a **Map** button opens the Map. **✦ For you** shows "Stars to light next": places the AI picked from your places and memories. Tap a pick for why it was picked, + adds it to Want to go, rate it 1–5 stars | `GET /saved-places`, `GET /recommendations?limit=10`, `POST /recommendations/feedback` | ✅ |
+| Map | Your saved places on an OpenStreetMap map (dark navy in Night sky). Each place is a glowing star pin (bright for Visited, dim for Want to go) with a memory count; tap one for a sheet with **View place**. Opens on your position if location is already allowed, else on Cairo | `GET /saved-places`, `GET /memories` (100 per page) | ✅ |
 | Place details | The place's memories as an elastic constellation; ▶ Replay your story; + Memory here; ☆ favourite; **⟷ Then & now** only when the place has one | `GET /saved-places/:id`, `GET /memories?placeId=` | ✅ |
-| Add / Edit place | Radar with **◎ Use my current location**, Want to go / Visited, note; Edit can delete the place | `POST /places`, `POST`/`PATCH`/`DELETE /saved-places` | ✅ |
+| Add / Edit place | A map with a star pin fixed in the middle: move the map to move the spot, and the label names what's under the pin. **Search** a place by name and the map flies there, or use **◎ Use my current location**; a full-screen view for fine-tuning. Want to go / Visited, note; Edit can delete the place | `GET /places?lat&lng`, `POST /places` (`provider: osm`), `POST`/`PATCH`/`DELETE /saved-places` | ✅ |
 | Then & Now | Made **by the app**, like "On this day" in a gallery: the oldest and newest photo at a place, wiped with a slider. Only exists when the place has **2+ memories with photos from different days**. Nobody picks photos | `GET /memories?placeId=` (nothing saved) | ✅ |
 | Profile | Your galaxy of memories (drag to spin), photo or initials, name, counters (memories · places · years), Favourites, Drafts, Edit profile | `GET /users/me`, `/memories`, `/saved-places` | ✅ |
 | Edit profile | Display name, username (409 "taken" under the field), bio with counter, profile photo (gallery or camera, upload progress) | `PATCH /users/me`, `PUT /users/me/photo` | ✅ |
@@ -60,8 +60,8 @@ in [mock mode](#mock-mode).
 | Devices | Where you're logged in; This device first; sign out one, or all other devices | `GET /users/me/sessions`, `DELETE /users/me/sessions/:id` | ✅ |
 | App lock | 4-digit PIN on this phone, asked on start and after 30 s in the background; **fingerprint / face** first if turned on, PIN pad as the fallback; "Forgot PIN?" logs out | none | |
 
-Not in the app yet (semester 2): map view, trips, friends and sharing,
-notifications, AI screens. See [Still open](#still-open).
+Not in the app yet (semester 2): trips, friends and sharing,
+notifications, AI chat. See [Still open](#still-open).
 
 ## First-time setup
 
@@ -102,7 +102,8 @@ Then do the [platform settings](#platform-settings-one-time) below.
 | `shared_preferences` | Drafts and device settings |
 | `image_picker` | Choosing photos and taking a photo |
 | `exif` | Reading the date and GPS position saved inside a photo |
-| `geolocator` | "Use my current location" on Add place |
+| `geolocator` | "Use my current location" on Add place, and where the maps open |
+| `flutter_map`, `latlong2` | The Map screen and the location picker (OpenStreetMap tiles) |
 | `crypto` | Hashing the app lock PIN before it's stored |
 | `local_auth` | Fingerprint / face unlock on top of the app lock PIN |
 
@@ -287,6 +288,8 @@ The user is refreshed from `GET /users/me` whenever Profile opens.
 | Places | Places are **shared by everyone** (`/places`, find-or-create). Your own list is **saved places** (`/saved-places`): `status` is `planned` ("Want to go") or `visited`, plus `notes` (up to 2000 characters) and `isFavourite`. A place's name and position can't be edited; only the saved place's status and note can |
 | Two ids | A memory's `placeId` is a **places** id. Place details and Then & Now routes use the **saved place** id. To go from a memory to its place, the app looks the saved place up in `GET /saved-places` |
 | Nearby | `GET /places?lat=&lng=&radiusKm=1` (nearest first) turns a photo's GPS position into a place |
+| Map places | Searching by name and naming the spot under the pin use Photon (`photon.komoot.io`, free OpenStreetMap search, no key). A new place is sent to `POST /places` with `provider: osm` and the OSM id, so the backend reuses it when someone else adds the same place. Map tiles come from `tile.openstreetmap.org`, with the OSM credit on every map |
+| AI picks | `GET /recommendations?limit=10` lists the picks; `POST /recommendations/feedback` sends a 1–5 star rating. The backend asks the AI service; 503 means it's down, and the section says so |
 | Memories | `title` 1–200, `description` up to 10 000, `memoryDate` `YYYY-MM-DD`, `memoryTime` `HH:MM:SS` or null, `placeId`, `isFavourite`, `visibility` (`private` or `friends`; New memory sends the default from Settings → Privacy, Edit doesn't send it) |
 | Memory list | `GET /memories?sort=newest|oldest`, plus `placeId`, `from`, `to`, `q` (search), `favourite`, `tagId`, `visibility` |
 | Memory photos | `POST /memories/:id/media`, multipart, one `photo` field per file, `isCover=true` for the cover. `PUT /media/:id/cover` changes the cover, `DELETE /media/:id` removes one. Responses carry the photo URLs (`media[].secureUrl`) |
@@ -296,13 +299,16 @@ The user is refreshed from `GET /users/me` whenever Profile opens.
 
 1. **Backend routes still 501** (all semester 2, the app doesn't call them):
    friends, notifications, comments, reactions, collections and invitations,
-   reminders, recommendations, media comparisons, activity logs.
-2. **AI.** Semantic memory search (the semester 1 AI feature) runs in its own
-   service, [`Memory-Archive/memoryArchive-ai`](https://github.com/Memory-Archive/memoryArchive-ai),
-   called by the backend's `GET /memories/search`.
+   reminders, media comparisons, activity logs.
+2. **AI.** Semantic memory search (Timeline) and place picks (Places → ✦ For
+   you) run in their own service,
+   [`Memory-Archive/memoryArchive-ai`](https://github.com/Memory-Archive/memoryArchive-ai),
+   called by the backend's `GET /memories/search` and `GET /recommendations`.
+   AI chat is semester 2.
 3. **Then & Now isn't saved.** It's made again from the memories each time,
    so `/media-comparisons` isn't needed.
-4. **Location picker on a map** (DAW-50, OpenStreetMap) isn't in the app yet.
+4. **Map tiles and place search need internet.** They come straight from
+   OpenStreetMap and Photon, not from our backend.
 
 ## Kept on the phone only
 
@@ -347,6 +353,7 @@ lib/
     constants/   env, API endpoints, storage keys, strings, asset paths
     di/          get_it registrations (the composition root)
     helpers/     date formatting, form status
+    map/         AppMap (the one map widget, Night / Day tiles), map settings, start position, place search (Photon)
     media/       PickedPhoto + PhotoPicker (image_picker), PhotoMetadata (EXIF)
     networking/  Dio, auth interceptor, ApiResult, ApiError, safeApiCall, Paged, JWT, JSON helpers
     preferences/ ThemeController (night / day / system), privacy preferences
@@ -363,6 +370,8 @@ lib/
     splash/      splash and session check
     onboarding/  the three intro steps
     home/        the home sky
+    map/         the Map screen (saved places as star pins)
+    ai_recommendations/  "Stars to light next" (AI place picks) on the Places tab
     memories/    memories API + drafts store; New / Edit memory, Memory details
     timeline/    Timeline
     places/      places + saved places API; Places, Place details, Add / Edit place, Then & Now
@@ -401,8 +410,10 @@ features/<feature>/
 9. **Follow the prototype.** New screens start from `ui-designs`; reuse
    `lib/core/sky/` instead of new one-off widgets.
 10. **Semester 2 stays out:** trips, friends and sharing, notifications, AI
-    chat and recommendations.
-11. **Security:** tokens and the PIN hash only in secure storage; headers and
+    chat.
+11. **Every map is an `AppMap`** (`lib/core/map/`), so tiles, credit and
+    Night / Day colours stay the same everywhere.
+12. **Security:** tokens and the PIN hash only in secure storage; headers and
     bodies are never logged; `/auth/` requests aren't logged at all.
 
 ## Checks
