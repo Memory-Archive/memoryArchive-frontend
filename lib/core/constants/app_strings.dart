@@ -1,5 +1,5 @@
 abstract final class AppStrings {
-  static const String appName = 'Layaly';
+  static const String appName = 'Zekra';
   static const String tagline = 'places · moments · memories';
   static const String appVersion = '0.1.0';
 

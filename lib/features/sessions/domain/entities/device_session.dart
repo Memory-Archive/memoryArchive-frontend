@@ -53,7 +53,7 @@ class DeviceSession {
                 : ua.contains('safari/')
                     ? 'Safari'
                     : ua.contains('dart/')
-                        ? 'Layaly app'
+                        ? 'Zekra app'
                         : null;
     if (browser != null && os != null) return '$browser on $os';
     return browser ?? os ?? 'Unknown device';

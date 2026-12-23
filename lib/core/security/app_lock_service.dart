@@ -78,7 +78,7 @@ class AppLockService extends ChangeNotifier {
   /// False means "show the PIN pad" (cancelled, failed, not set up).
   Future<bool> unlockWithBiometrics() async {
     if (!isLocked || !isBiometricEnabled || _authenticating) return false;
-    final ok = await _runPrompt('Unlock Layaly');
+    final ok = await _runPrompt('Unlock Zekra');
     if (ok && _locked) {
       _locked = false;
       notifyListeners();

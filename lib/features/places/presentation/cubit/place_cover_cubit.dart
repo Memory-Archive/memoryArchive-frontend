@@ -215,8 +215,8 @@ class PlaceCoverCubit extends Cubit<PlaceCoverState> {
           : "Couldn't open your photos. Please try again.";
     }
     return fromCamera
-        ? "Couldn't open the camera. Check that Layaly may use it in your phone's settings."
-        : "Couldn't open your photos. Check that Layaly may use them in your phone's settings.";
+        ? "Couldn't open the camera. Check that Zekra may use it in your phone's settings."
+        : "Couldn't open your photos. Check that Zekra may use them in your phone's settings.";
   }
 
   @override

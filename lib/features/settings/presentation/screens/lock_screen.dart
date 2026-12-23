@@ -98,7 +98,7 @@ class _LockScreenState extends State<LockScreen> {
       controller: _sky,
       layers: [_stars.paint],
       child: PinLockLayout(
-        kicker: 'LAYALY IS LOCKED',
+        kicker: 'ZEKRA IS LOCKED',
         headingBefore: 'Light your ',
         headingAccent: '${AppLockService.pinLength} stars',
         message: _error ?? (name == null ? 'Enter your PIN' : 'Welcome back, $name. Enter your PIN'),
