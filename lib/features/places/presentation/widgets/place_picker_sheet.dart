@@ -72,8 +72,8 @@ class _PlacePickerState extends State<_PlacePicker> {
         case ApiSuccess(:final data):
           _saved = [for (final s in data.items) s.place];
         case ApiFailure(:final error):
-          // Saved places answer 501 until that backend branch is merged;
-          // searching all places still works.
+          // A backend without saved places answers 501; searching all
+          // places still works.
           _error = error.isNotImplemented ? null : error.message;
       }
     });

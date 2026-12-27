@@ -7,9 +7,8 @@ import '../../../../core/networking/paged.dart';
 import '../../domain/entities/place.dart';
 import '../models/place_dto.dart';
 
-/// `/places` is built on the backend (search, find-or-create, get by id).
-/// `/saved-places` answers 501 on `main`; it's built on the
-/// `api/saved-places` branch and works as soon as that is merged.
+/// `/places` (search, find-or-create, get by id) and `/saved-places` (the
+/// user's own list). Both are built on the backend.
 abstract interface class PlacesRemoteDataSource {
   Future<Paged<SavedPlace>> getSavedPlaces({
     required int page,

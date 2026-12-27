@@ -84,7 +84,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
         await _auth.saveUser(data);
         return result;
       case ApiFailure(:final error):
-        // Until DAW-69 is merged the route is missing (404) or answers 501:
+        // A backend without the photo route (DAW-69) answers 404 or 501:
         // treat both as "coming soon".
         if (error.type == ApiErrorType.notFound) {
           return const ApiFailure(ApiError(type: ApiErrorType.notImplemented, message: 'Profile photos are coming soon.', statusCode: 404));
