@@ -288,7 +288,7 @@ The user is refreshed from `GET /users/me` whenever Profile opens.
 | Places | Places are **shared by everyone** (`/places`, find-or-create). Your own list is **saved places** (`/saved-places`): `status` is `planned` ("Want to go") or `visited`, plus `notes` (up to 2000 characters) and `isFavourite`. A place's name and position can't be edited; only the saved place's status and note can |
 | Two ids | A memory's `placeId` is a **places** id. Place details and Then & Now routes use the **saved place** id. To go from a memory to its place, the app looks the saved place up in `GET /saved-places` |
 | Nearby | `GET /places?lat=&lng=&radiusKm=1` (nearest first) turns a photo's GPS position into a place |
-| Map places | Searching by name and naming the spot under the pin use Photon (`photon.komoot.io`, free OpenStreetMap search, no key). A new place is sent to `POST /places` with `provider: osm` and the OSM id, so the backend reuses it when someone else adds the same place. Map tiles come from `tile.openstreetmap.org`, with the OSM credit on every map |
+| Map places | Searching by name uses `GET /places/lookup` and naming the spot under the pin uses `GET /places/reverse`. The backend answers from places already saved and from Photon (free OpenStreetMap search, no key). If a backend doesn't have these routes, the app asks Photon (`photon.komoot.io`) directly. A new place is sent to `POST /places` with `provider: osm` and the OSM id, so the backend reuses it when someone else adds the same place. Map tiles come from `tile.openstreetmap.org`, with the OSM credit on every map |
 | AI picks | `GET /recommendations?limit=10` lists the picks; `POST /recommendations/feedback` sends a 1–5 star rating. The backend asks the AI service; 503 means it's down, and the section says so |
 | Memories | `title` 1–200, `description` up to 10 000, `memoryDate` `YYYY-MM-DD`, `memoryTime` `HH:MM:SS` or null, `placeId`, `isFavourite`, `visibility` (`private` or `friends`; New memory sends the default from Settings → Privacy, Edit doesn't send it) |
 | Memory list | `GET /memories?sort=newest|oldest`, plus `placeId`, `from`, `to`, `q` (search), `favourite`, `tagId`, `visibility` |
@@ -307,8 +307,8 @@ The user is refreshed from `GET /users/me` whenever Profile opens.
    AI chat is semester 2.
 3. **Then & Now isn't saved.** It's made again from the memories each time,
    so `/media-comparisons` isn't needed.
-4. **Map tiles and place search need internet.** They come straight from
-   OpenStreetMap and Photon, not from our backend.
+4. **Map tiles and place search need internet.** Tiles come straight
+   from OpenStreetMap. Place search goes through our backend, which asks Photon.
 
 ## Kept on the phone only
 
@@ -353,7 +353,7 @@ lib/
     constants/   env, API endpoints, storage keys, strings, asset paths
     di/          get_it registrations (the composition root)
     helpers/     date formatting, form status
-    map/         AppMap (the one map widget, Night / Day tiles), map settings, start position, place search (Photon)
+    map/         AppMap (the one map widget, Night / Day tiles), map settings, start position, place search (backend, Photon as fallback)
     media/       PickedPhoto + PhotoPicker (image_picker), PhotoMetadata (EXIF)
     networking/  Dio, auth interceptor, ApiResult, ApiError, safeApiCall, Paged, JWT, JSON helpers
     preferences/ ThemeController (night / day / system), privacy preferences

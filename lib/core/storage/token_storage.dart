@@ -34,7 +34,7 @@ class TokenStorage {
   }
 
   /// The user is cached so the app can open straight into the logged-in
-  /// screens on the next launch (`GET /users/me` isn't built yet).
+  /// screens on the next launch, even when the server can't be reached.
   Future<void> saveUserJson(String json) =>
       _storage.write(key: StorageKeys.cachedUser, value: json);
 
