@@ -4,8 +4,8 @@ import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/networking/mock_http_error.dart';
 import '../models/session_dto.dart';
 
-/// `/users/me/sessions` (DAW-36). Both routes answer 501 on `main` for now;
-/// the app shows "coming soon" until they're built.
+/// `/users/me/sessions` (DAW-36). Both routes are built on the backend;
+/// the app shows "coming soon" if a server answers 501.
 abstract interface class SessionsRemoteDataSource {
   /// `GET /users/me/sessions`: active (not revoked, not expired) sessions.
   Future<List<SessionDto>> list();

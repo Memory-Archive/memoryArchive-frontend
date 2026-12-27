@@ -1,7 +1,7 @@
 /// Paths of the Express backend, relative to [Env.apiBaseUrl].
 ///
 /// Routes start at `/` with no `/api` prefix. Checked against the backend's
-/// `main` branch (merge of PR #8, `api/user`). "Working" means the handler is
+/// `main` branch (merge of PR #26). "Working" means the handler is
 /// built; "501" means the route exists but answers 501 Not Implemented, and
 /// the app shows a "coming soon" state for it.
 abstract final class ApiEndpoints {
@@ -10,7 +10,7 @@ abstract final class ApiEndpoints {
   static const String login = '/auth/login'; // working
   static const String refresh = '/auth/refresh'; // working
   static const String logout = '/auth/logout'; // working
-  // Password reset: 501 on main, built in backend PR #14.
+  // Password reset by email: working.
   static const String forgotPassword = '/auth/forgot-password';
   static const String resetPassword = '/auth/reset-password';
 
@@ -21,20 +21,19 @@ abstract final class ApiEndpoints {
   // Users.
   static const String me = '/users/me'; // GET, PATCH: working
   static const String myPassword = '/users/me/password'; // PATCH: working
-  // Profile photo (DAW-69, not on the backend yet). PUT multipart/form-data,
+  // Profile photo (DAW-69): working. PUT multipart/form-data,
   // one file in the field `photo` (JPG, PNG or WebP, up to 5 MB).
   // Answers `{ message, data: { user } }` with `user.photoUrl` set.
   static const String myPhoto = '/users/me/photo';
   static const String profilePhotoField = 'photo';
-  // Sessions (DAW-36): 501 on main. GET lists active sessions; DELETE
+  // Sessions (DAW-36): working. GET lists active sessions; DELETE
   // /users/me/sessions/:id signs one out. "Sign out all other devices" calls
   // the DELETE once for each other session.
   static const String mySessions = '/users/me/sessions';
   static String mySession(String id) => '/users/me/sessions/$id';
 
-  // Memories. All 501 on main; `GET /memories` is built on the
-  // `api/memories` branch. Query: page, limit (1–100), from, to, placeId,
-  // tagId, q, sort (newest | oldest).
+  // Memories: working. `GET /memories` query: page, limit (1–100), from, to,
+  // placeId, tagId, q, favourite, visibility, sort (newest | oldest).
   static const String memories = '/memories';
   static String memory(String id) => '/memories/$id';
 
@@ -61,8 +60,8 @@ abstract final class ApiEndpoints {
   static String place(String id) => '/places/$id'; // GET: working
 
   /// Add place: search by name (`saved` + `external`) and what's at the pin.
-  /// On the backend's `feature/place-search` branch until it's merged; the
-  /// app falls back to Photon directly while they're missing.
+  /// Working. The app falls back to Photon directly if a backend doesn't
+  /// have these routes.
   static const String placesLookup = '/places/lookup';
   static const String placesReverse = '/places/reverse';
 
